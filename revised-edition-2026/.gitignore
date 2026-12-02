@@ -1,4 +1,10 @@
+# market data from Yahoo Finance (not redistributed)
 gme_vix_daily.csv
+market_daily_cache.csv
+# post-level Reddit files (user names) and FinBERT scores of titles (not redistributed)
+raw_dataverse/
+work/
+__pycache__/
 *.aux
 *.log
 *.out

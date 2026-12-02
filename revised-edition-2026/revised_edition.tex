@@ -1,0 +1,959 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{setspace}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{float}
+\usepackage{amsmath,amssymb}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[authoryear,round]{natbib}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{edition}{gray}{0.94}
+\setstretch{1.12}
+\setlist{itemsep=2pt,topsep=4pt}
+\titleformat{\section}{\large\bfseries}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.8em}{}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Simons --- Mirrors and Markets, revised edition (2026, second version)}
+\fancyhead[R]{\small\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\setlength{\headheight}{14pt}
+\emergencystretch=1.5em
+
+\input{tab/numbers.tex}
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+\vspace*{2.5cm}
+{\small NEOMA Business School --- M.Sc Finance \& Big Data\par}
+\vspace{1.8cm}
+{\LARGE\bfseries Mirrors and Markets\par}
+\vspace{0.5cm}
+{\large Reflexivity evidence of retail traders' influence in meme stocks\par}
+\vspace{1.2cm}
+{\large\itshape Revised edition, 2026 --- second version, December 2026\par}
+\vspace{2cm}
+{\Large Yann Simons\par}
+\vfill
+\begin{minipage}{0.86\textwidth}
+\small
+Revised edition of the M.Sc dissertation submitted to NEOMA Business School on
+31 August 2024 (dissertation supervisor: Gabriel Giménez-Roche). The original
+version is kept unchanged in the same repository (\texttt{dissertation/}). A first
+revised edition was released on 25 November 2026; this second version replaces it,
+and the first version remains available in the repository history (tag
+\texttt{revised-edition-v1}). Both keep the research question, the hypotheses, the
+case study and the data sources of the original; they correct the data
+construction and the econometric specification, and re-run the analysis. All
+results reported here are produced by the scripts distributed with this document.
+\end{minipage}
+\vspace{1.5cm}
+\end{titlepage}
+
+\begin{abstract}
+\noindent
+This dissertation asks whether George Soros's theory of reflexivity and Reddit
+sentiment can explain the price movements of GameStop (GME), the emblematic meme
+stock, and whether retail trading activity amplifies them. The 2024 edition
+reported a strong negative correlation between sentiment and price and a
+regression explaining 82\% of the price level; both are artefacts of a
+back-filled sentiment series. This second revised edition re-runs the analysis on
+the complete 2022 release of the Reddit data --- \PostsTotal{} distinct posts from
+four GameStop forums in 2021, after removing duplicate rows that made up
+\TmDupShare\% of the file used until now --- with two measures of tone (VADER and
+the finance-specific FinBERT model), market-adjusted returns, range-based
+volatility, an event study of the 28 January 2021 trading restrictions, robust
+two-way predictability tests, local projections, and placebo tests on other
+stocks. The tone of posts does not predict GameStop's returns; returns leave at
+most faint and inconsistent traces in tone; and the price collapse that followed
+the broker restrictions did not make the forums more pessimistic. The effect of
+tone is not amplified by trading volume or attention. The forums' activity, by
+contrast, follows prices: high returns and high volatility are followed by
+abnormal posting, including after the squeeze. In the other direction, abnormal
+posting was followed by higher volatility and by a reversal of returns only at
+the peak of the squeeze. If there was a reflexive loop, it ran through attention
+and the size of price swings, not through the optimism of what retail investors
+wrote, and it was strongest for a few weeks.
+
+\medskip\noindent
+\textbf{Keywords:} meme stocks, GameStop, reflexivity, investor sentiment, retail
+attention, Reddit, FinBERT, Granger causality, local projections, event study.
+\end{abstract}
+
+\section*{About this edition}
+\addcontentsline{toc}{section}{About this edition}
+
+\noindent\colorbox{edition}{\begin{minipage}{0.97\textwidth}\small
+\vspace{4pt}
+\textbf{What has not changed.} The research question, the three hypotheses, the
+GameStop case study and the data sources: Yahoo Finance for market data and the
+Reddit posts collected by Jing Han at Temple University
+\citep{han2022data,han2023data}, scored with VADER \citep{hutto2014}.
+
+\smallskip
+\textbf{What the 2026 revision changed (both versions).} The 2024 regression is
+replicated exactly and the reasons why it cannot be interpreted are documented;
+the sample is restricted to days actually covered by Reddit data; the models use
+stationary variables, robust standard errors and tests of predictability in both
+directions; wavelet coherence is tested for significance.
+
+\smallskip
+\textbf{What is new in this second version.} (i) The complete 2022 release of the
+same Reddit data replaces the truncated 2023 file: the sample now covers the whole
+of 2021 and four forums, including r/Superstonk. (ii) Exact duplicate rows ---
+\TmDupShare\% of the r/GME file used until now --- are removed. (iii) Tone is also
+measured with FinBERT, a language model trained on financial text, and the
+reliability of both tone series is quantified. (iv) Returns are market-adjusted,
+volatility is measured from daily price ranges, and attention and volume are
+measured relative to their recent past. (v) An event study of 28 January 2021
+compares GameStop with other meme stocks and a non-meme retailer. (vi) Feedback is
+tested in a five-variable system and with local projections; permutation tests
+guard against spurious predictability.
+(vii) The amplification hypothesis is tested directly with interaction terms.
+(viii) Errors of the first revised edition are corrected (see below).
+\vspace{4pt}
+\end{minipage}}
+
+\bigskip
+{\setcounter{tocdepth}{1}\small\tableofcontents}
+
+\subsection*{Erratum to the 2024 edition}
+
+\begin{small}
+\begin{tabular}{@{}L{0.42\textwidth}L{0.54\textwidth}@{}}
+\toprule
+2024 edition & Correction \\
+\midrule
+Sentiment ``from January 2020 to December 2021''. &
+The Reddit data start on 4 January 2021. In the 2024 sample, \RepImputed{} of
+\RepN{} sessions (\RepImputedShare\%) --- all of 2020 --- carry the score of the
+\RepFirstPosts{} posts of 4 January 2021 (\RepFirstValue), copied backwards. \\[2pt]
+Sentiment median and upper quartile of 0.989. &
+Both are the back-filled value. \\[2pt]
+Correlation of $-0.897$ between sentiment and price. &
+Created by the back-fill (high constant sentiment in 2020, when the price was
+low). On observed days the correlation with the price level is \RepCorrObs, and
+the tone of posts does not move with returns (Section~\ref{sec:reg}). \\[2pt]
+OLS of the price level on volume, sentiment and VIX, $R^2=0.82$. &
+The price level is non-stationary (ADF $p=\RepAdfP$); a level regression with an
+imputed regressor cannot be read as evidence of influence. The condition number
+of \RepCond{} comes mostly from unscaled volume. \\[2pt]
+A negative sentiment coefficient described as ``heightened positive sentiment
+leads to price surges''. &
+A negative coefficient means the opposite; no leading relationship was tested. \\[2pt]
+Sentiment averaged over four subreddits. &
+The file used contains no score for r/Superstonk; three forums were used. \\[2pt]
+Wavelet coherence heatmap (coherence 0--0.54). &
+The preserved code computes a single correlation coefficient, not a coherence;
+the heatmap cannot be reproduced. Coherence is re-estimated with significance
+testing (Section~\ref{sec:wavelet}). \\[2pt]
+Data limits not discussed. &
+The r/GME file used (2023 release) stops at \TmRows{} rows on 26 August 2021;
+\TmDup{} of its rows (\TmDupShare\%) are exact copies of other rows, including
+\TmMarchRows{} rows dated 16 March 2021 that repeat \TmMarchUnique{} posts; and
+several days, including 18--26 March, have no post at all. \\
+\bottomrule
+\end{tabular}
+\end{small}
+
+\subsection*{Corrections to the first revised edition (November 2026)}
+
+\begin{small}
+\begin{tabular}{@{}L{0.42\textwidth}L{0.54\textwidth}@{}}
+\toprule
+First revised edition & Correction \\
+\midrule
+\TmMarchRows{} r/GME posts dated 16 March 2021, treated as a one-day collection
+artefact; attention set to missing on that day only. &
+These rows repeat \TmMarchUnique{} posts. Duplicates inflate the counts of
+\DupDaysInflated{} days in all, mostly in April--June, when the file has
+\DupAprJunRatio{} times more rows than posts; the attention measure was overstated
+on those days. All duplicates are now removed. \\[2pt]
+``The r/Superstonk file contains no sentiment score''; three forums used. &
+True of the 2023 release only. The 2022 release scores r/Superstonk, the largest
+forum from April 2021; four forums are now used. \\[2pt]
+Sample ending on 26 August 2021 because the r/GME file is truncated. &
+The 2022 release covers the whole of 2021 (\OnlyDv{} more r/GME posts); the
+sample now runs to 31 December 2021. \\[2pt]
+Only the 18--26 March gap identified. &
+The data have \GapDays{} gap days (Section~\ref{sec:data}); the sessions that
+include one are now treated as missing. \\[2pt]
+January sessions with a handful of posts included (median of 9 posts a day
+before 27 January). &
+Sessions with fewer than 20 posts get no tone value; the squeeze build-up is
+therefore outside the sample, which starts on \MainFirst. \\[2pt]
+Conclusions: lagged tone and attention predicted lower returns during the
+squeeze only; prices did not feed back into Reddit activity. &
+Without the thin January sessions, lagged tone no longer predicts returns, even at
+the peak of the squeeze; attention is followed by lower returns at that peak only.
+Returns and volatility do help predict attention, also after the squeeze
+(Section~\ref{sec:feedback}): the absence of feedback holds for tone, not for
+attention. \\
+\bottomrule
+\end{tabular}
+\end{small}
+
+\bigskip
+
+\section{Introduction}
+
+Meme stocks have become one of the most visible anomalies of post-Covid markets.
+In January 2021, GameStop --- a struggling video-game retailer --- saw its share
+price multiply roughly twenty-fold in a few weeks, pushed by retail investors
+coordinating on Reddit forums against hedge funds holding large short positions.
+On 28 January 2021, several retail brokers, including Robinhood, restricted
+purchases of the stock, and the price collapsed. The episode became a symbol of
+the new influence of retail traders and of social media on price formation.
+
+My interest in the subject comes from my own trading experience: I traded GME and
+AMC at the time, and I wanted to understand what had really driven these moves.
+The theoretical lens is George Soros's theory of reflexivity
+\citep{soros1987,soros2013}: market participants' perceptions influence prices,
+and prices in turn reshape perceptions, creating feedback loops that push prices
+away from equilibrium. Meme stocks seem to offer an ideal laboratory for this
+idea, since retail investors' beliefs are expressed publicly and in real time on
+social media.
+
+This dissertation therefore asks whether reflexivity and social-media sentiment
+can explain meme-stock price movements, and how retail investors' behaviour
+amplifies them. This second version of the revised edition answers the question
+with the most complete version of the data, a measure of tone designed for
+financial text, and tests that can tell a feedback loop from a spurious
+correlation. The answer is narrower than in 2024, but more precise. The tone of
+what retail investors wrote did not move GameStop's price, and prices left at
+most faint traces in it. The intensity of their activity, however, followed price
+moves throughout 2021, and at the peak of the squeeze it preceded larger price
+swings.
+
+\section{Literature review}
+
+\paragraph{Reflexivity.} \citet{soros1987} argues that markets do not passively
+reflect fundamentals: participants act on biased perceptions, their actions move
+prices, and prices then validate or alter the perceptions, in self-reinforcing
+cycles of boom and bust. \citet{soros2013} restates the idea as the interplay of a
+cognitive function (participants try to understand the world) and a manipulative
+function (they try to change it). Its empirical signature is a two-way
+relationship: beliefs move prices \emph{and} prices move beliefs. Related ideas
+appear in models where noise traders push prices away from fundamentals and the
+risk they create deters arbitrage \citep{delong1990}, and in the view that
+popular narratives spread like epidemics and drive economic fluctuations
+\citep{shiller2017}.
+
+\paragraph{Attention and sentiment.} Behavioural finance offers two related
+channels. Retail investors buy stocks that catch their attention
+\citep{barber2008}, and measures of attention such as search volume predict
+short-term price pressure followed by reversal \citep{da2011}. Among Robinhood
+users, attention-induced buying is followed by negative returns
+\citep{barber2022}. Investor sentiment matters most for stocks that are hard to
+value and to arbitrage \citep{baker2006}. The tone of public communication also
+matters: pessimistic media content predicts temporary downward pressure on prices
+\citep{tetlock2007}, and message-board postings help predict volatility, while
+their effect on returns is statistically significant but economically small
+\citep{antweiler2004}. On investor social media, users tend to follow others who
+share their views, and beliefs formed in these echo chambers go with more trading
+and lower subsequent returns \citep{cookson2023}. The image, usually attributed to Benjamin Graham, of the
+market as a voting machine in the short run and a weighing machine in the long
+run summarises the expected pattern: sentiment-driven moves that later correct.
+
+\paragraph{The GameStop episode.} The 2021 squeeze has generated a fast-growing
+literature. \citet{malz2021} places the episode in a period of low interest
+rates and high leverage and discusses its regulatory implications.
+\citet{umar2021} contrast fundamentals and sentiment-driven pricing;
+\citet{betzer2022} find that Reddit posts were followed by more GameStop trading
+within the next half hour, consistent with attention rather than information;
+\citet{long2023} relate the sentiment of r/WallStreetBets comments to intraday
+GameStop returns; \citet{hasso2022} use brokerage records to describe who traded the
+stock, and \citet{garvey2023} examine the effect of the broker trading
+restrictions on liquidity. \citet{pedersen2022} models how beliefs spread through
+social networks and move prices, with meme stocks as a motivating case, and
+\citet{bradley2024} find that the investment research posted on WallStreetBets
+carried information before the squeeze but not after it. Much of this work finds
+a role for attention and activity; evidence on the \emph{tone} of posts is more
+mixed.
+
+\paragraph{Measuring tone.} Word lists built for one kind of text misclassify
+another: general-purpose negative words are often neutral in finance
+\citep{loughran2011}. VADER, the rule-based scorer used for the Reddit data, was
+designed for social-media text \citep{hutto2014}; FinBERT, a BERT language model
+\citep{devlin2019} fine-tuned on financial news sentences \citep{malo2014}, was
+designed for financial text \citep{araci2019}. Neither was built for the language
+of meme-stock forums, which is why this version compares the two and measures how
+much of each daily series is signal rather than noise.
+
+\paragraph{Gaps.} Three gaps motivate this study: few papers test the two-way
+feedback that reflexivity implies, few separate the short-squeeze weeks from the
+rest of the period, and few check whether the tone measure they use actually
+measures anything at the daily frequency. All three are addressed here.
+
+\section{Research question and hypotheses}\label{sec:hyp}
+
+\emph{Can reflexivity theory and sentiment analysis explain price movements of
+meme stocks, and how do retail investors' behaviours amplify these effects?}
+
+\begin{description}[leftmargin=1.2cm,style=nextline]
+\item[H1] Reflexivity --- feedback loops between participants' perceptions and
+prices --- is a significant driver of meme-stock price fluctuations. Testable
+implication: Reddit activity helps predict prices \emph{and} prices help predict
+Reddit activity, in tone or in attention.
+\item[H2] Social-media sentiment predicts meme-stock price movements. Testable
+implication: tone helps predict next-day returns, in GameStop but not in
+unrelated stocks.
+\item[H3] Retail investor behaviour, reflected in trading volume and online
+activity, amplifies the effect of sentiment on prices. Testable implication: the
+association between tone and returns is stronger when volume or attention is
+abnormally high (positive interaction terms).
+\end{description}
+
+\section{Data}\label{sec:data}
+
+\paragraph{Market data.} Daily open, high, low and closing prices and volumes come
+from Yahoo Finance for GameStop (GME), four stocks that moved with it in January
+2021 (AMC, BlackBerry, Nokia and Koss: AMC, BB, NOK, KOSS), a consumer-electronics
+retailer that was not a meme stock (Best Buy, BBY), the S\&P~500 exchange-traded
+fund (SPY) and the VIX index. Prices are adjusted for splits, which is why the
+January 2021 closing peak of GME appears as US\$\GmePeak{} rather than US\$\GmePeakPre. Returns are
+daily log returns in percent. Abnormal returns are returns minus the prediction of
+a market model estimated on 2019, before the episode. Daily volatility is
+measured from the high--low range \citep{parkinson1980}, which uses more
+information than the absolute return. Abnormal volume is the log volume minus its
+average over the previous 20 sessions.
+
+\paragraph{Reddit data.} The posts were collected by Jing Han at Temple University
+and released twice. The 2023 release \citep{han2023data}, used in 2024 and in the
+first revised edition, gives lower-cased titles with VADER scores for r/GME,
+r/DDintoGME and r/GMEJungle, and titles without scores for r/Superstonk. The 2022
+release on Harvard Dataverse \citep{han2022data,han2022johd}, used here, gives the
+original titles and VADER scores for all four forums. On the posts they have in
+common, the two releases agree on every date and every VADER score; the 2023 r/GME
+file is the 2022 one cut at \TmRows{} rows. Both contain exact duplicate rows,
+which I remove. Post dates are consistent with the order of Reddit's sequential
+post identifiers, within one day, for \DateIdConsistent\% of r/GME posts. Table~\ref{tab:audit}
+and Figure~\ref{fig:audit} summarise the data.
+
+\begin{table}[!tb]
+\centering
+\caption{Reddit data after cleaning}
+\label{tab:audit}
+\begin{small}
+\input{tab/tab1_data_audit.tex}
+\end{small}
+\par\smallskip\parbox{0.95\textwidth}{\footnotesize Rows: rows in the file (2022
+release; r/Superstonk, r/DDintoGME and r/GMEJungle run into 2022). Posts used:
+distinct posts dated in 2021 (r/Superstonk from 5 April 2021). Last line: the
+r/GME file of the 2023 release used in 2024 and in the first revised edition.}
+\end{table}
+
+\begin{figure}[!tb]
+\centering
+\includegraphics[width=\textwidth]{fig/fig2_data_audit.pdf}
+\caption{Posts per day in 2021. Grey line: rows of the r/GME file used in 2024,
+duplicates included. Shaded: collection gaps (days with no post or almost
+none in any forum).}
+\label{fig:audit}
+\end{figure}
+
+Three limits remain. First, the data cover forums dedicated to GameStop, not
+r/\allowbreak WallStreetBets, where the squeeze was born: r/GME has at most \JanThinMax{}
+posts a day until 21 January 2021, so the build-up of the squeeze is not
+observed. Second, the collection has gaps. On \GapDays{} calendar days ---
+\GapList{} --- the four forums together have no post, or fewer than \GapRatio\% of
+the median of the surrounding fortnight (the next lowest day reaches
+\GapRatioNext\%); the \GapN{} sessions that include such a day are treated as
+missing. Third, the collection of r/Superstonk, whose first post in the data is
+dated 15 March 2021, is visibly incomplete before 5 April (\SSEarly{} posts before
+that date); I use it from 5 April.
+
+\paragraph{Construction.} Posts dated on a trading day belong to that day's
+session; posts dated on a weekend or a holiday belong to the next session. The
+source gives dates, not times; whether they are in UTC or in New York time, the
+posts of session $t-1$ are all published before the open of session $t$, so the
+Reddit measures of session $t-1$ are known before the return of session $t$ is
+realised. Same-day measures, by contrast, include posts written after the close.
+For each session:
+\begin{itemize}
+\item \emph{tone} $S_t$ is the average tone of the session's posts, each forum's
+2021 average being subtracted so that the arrival of a new forum does not shift
+the series; sessions with fewer than 20 posts get no value;
+\item \emph{attention} $A_t$ is abnormal posting activity: for each forum, the log
+of posts per calendar day minus its average over the forum's previous 20
+sessions, averaged across forums with weights equal to their share of posts; a
+forum enters once it has ten sessions of history;
+\item the other variables are the abnormal return $AR_t$, the range volatility
+$RV_t$, abnormal volume $V_t$ and the percentage change of the VIX.
+\end{itemize}
+The main sample runs from \MainFirst{} to \MainLast{} (\MainN{} sessions with all
+variables). Figure~\ref{fig:panel} shows the series.
+
+\begin{figure}[!tb]
+\centering
+\includegraphics[width=\textwidth]{fig/fig3_panel_2021.pdf}
+\caption{GME abnormal return, Reddit posts per day, abnormal attention and tone
+(both measures standardised), 2021. Dotted line: 28 January 2021, purchase
+restrictions by retail brokers. Shaded: collection gaps.}
+\label{fig:panel}
+\end{figure}
+
+\paragraph{Two measures of tone.} The first is the VADER compound score supplied
+with the data (from $-1$ to $+1$). The second is FinBERT \citep{araci2019}, the
+public \texttt{ProsusAI/finbert} model, applied to the original titles: each
+title's tone is the probability that it is positive minus the probability that it
+is negative. FinBERT was run on each of the \FbTitles{} distinct titles of the four files. To
+compare the two measures I compute, besides their variability, a reliability
+ratio: one minus the average sampling variance of the session mean (from the
+dispersion of titles within the session, treating titles as independent draws)
+divided by the variance of the series over time. A ratio close to one means that
+day-to-day changes reflect changes in the mood of the forums rather than the luck
+of which titles were posted; it says nothing, however, about whether the model
+reads that mood correctly.
+
+\begin{table}[!tb]
+\centering
+\caption{Two measures of tone}
+\label{tab:measures}
+\begin{small}
+\input{tab/tab2_sentiment_measures.tex}
+\end{small}
+\par\smallskip\parbox{0.92\textwidth}{\footnotesize Titles: all \TlN{} posts used.
+VADER: positive if compound $\geq 0.05$, negative if $\leq -0.05$. FinBERT: label
+with the highest probability. Session series: tone net of forum means, main
+sample. Reliability: $1-\overline{\mathrm{SE}^2_t}/\mathrm{Var}(S_t)$.}
+\end{table}
+
+Table~\ref{tab:measures} compares the two measures. FinBERT reads most titles
+as neutral (\FNeu\%, against \VNeu\% for VADER), and the two barely agree at the
+level of titles (correlation \TlCorr; when both call a title non-neutral, they
+give it the same sign \TlAgree\% of the time). FinBERT does not vary more than
+VADER: its session series has a standard deviation of \FSd{} against \VSd. But
+a larger share of its variation is signal: its reliability is \FRel{} against
+\VRel{} for VADER. Both series are persistent (first-order autocorrelation of
+\FArOne{} and \VArOne), yet they are almost uncorrelated with each other
+(\CorrDaily): the two models capture different aspects of the titles. Neither
+was built for meme-forum language, so neither is a validated measure of the
+forums' mood. I therefore use both: FinBERT in the main tables, VADER in the
+robustness table and in separate feedback tests.
+
+\section{Methodology}\label{sec:method}
+
+\paragraph{Replication.} The 2024 specification --- an OLS regression of the GME
+closing price on volume, back-filled sentiment and the VIX over 2020--2021 --- is
+re-estimated first, to check that the data reproduce the original results.
+
+\paragraph{Event study.} The purchase restrictions of 28 January 2021 were imposed
+by brokers, not by the forums. They provide a price shock whose timing did not
+depend on what was posted that day, and therefore a direct look at the
+price-to-perception half of the reflexive loop. I compute cumulative abnormal
+returns \citep{brown1985} for GME, the four meme peers and Best Buy over the ten
+sessions before the event, the event day and the ten sessions after, with $t$
+statistics based on the 2019 residual volatility; and I compare the tone of r/GME
+posts before and after the event with Welch tests.
+
+\paragraph{Predictive and amplification regressions.} With Newey--West standard
+errors \citep{newey1987}, I estimate (1) a predictive model of $AR_t$ on the
+previous session's tone, attention, abnormal return, abnormal volume and VIX
+change; (2) the same model from 8 February 2021, after the squeeze window of 11
+January -- 5 February used in the first revised edition; (3) the predictive model
+with the interactions tone $\times$ volume and tone $\times$ attention, which test
+H3; (4) a same-day model with the same interactions; and (5)--(6) predictive
+models of range volatility. Tone, attention and volume are standardised, so each
+coefficient is the effect of one standard deviation.
+
+\paragraph{Feedback.} Reflexivity implies predictability in both directions. I
+estimate each equation of a five-variable system (abnormal return, volatility,
+abnormal volume, tone, attention) by OLS with lags of all five variables and the
+VIX change, and test whether the lags of one variable can be excluded from the
+equation of another, with heteroskedasticity- and autocorrelation-robust Wald
+tests \citep{granger1969}. The lag length is chosen by the BIC (\LagBIC) and, as a
+check, set to five sessions. Local projections \citep{jorda2005} then trace the
+response of each variable over ten sessions to a one-standard-deviation change in
+another, with the same controls, which does not require the system to be
+correctly specified at all horizons.
+
+\paragraph{Peers, placebos and permutations.} If GameStop forums carry
+information about GameStop, their tone and attention should not predict the
+returns of Best Buy or of the market; meme peers are an intermediate case. The
+predictive model is re-estimated for each peer. To guard against spurious
+significance in a short sample with extreme returns, I also shift the Reddit
+series against the market data by every possible lag of at least 20 sessions,
+re-estimate the model each time, and report how often the shifted series give a
+$t$ statistic as large as the actual one.
+
+\paragraph{Wavelet coherence.}\label{sec:wavelet} Wavelet coherence measures the
+local correlation between two series across time and periods
+\citep{torrence1998,grinsted2004}. I use the Morlet wavelet on periods of 2 to 64
+sessions, Monte Carlo significance at 5\% against red-noise benchmarks, and
+interpret only results inside the cone of influence. Arrows give the phase: right
+means in phase, left anti-phase \citep{aguiar2014}. Sessions without data are
+skipped.
+
+\section{Results}\label{sec:results}
+
+\subsection{Replicating the 2024 results}\label{sec:replication}
+
+The 2024 regression is reproduced exactly: on \RepN{} sessions (501 in 2024, the
+difference coming from the download date), $R^2=\RepRtwo$, $F=\RepF$, a sentiment
+coefficient of \RepSentCoef, a volume coefficient of \RepVolCoef, a VIX
+coefficient that is not significant ($p=\RepVixP$), a correlation of \RepCorr{}
+between sentiment and price, and a condition number of \RepCond. The data are
+therefore those of the dissertation.
+
+Figure~\ref{fig:replication} shows why these results cannot be interpreted. The
+sentiment series is flat at \RepFirstValue{} for the whole of 2020 --- the value of
+the first day of data (\RepFirstPosts{} posts on 4 January 2021), copied backwards --- while the GME
+price was low. From 2021, observed sentiment is much lower while the price is many
+times higher. The regression and the correlation essentially compare these two
+regimes: on observed days only, the correlation between sentiment and the price
+level falls to \RepCorrObs. The price level is also non-stationary (ADF
+$p=\RepAdfP$), so a level regression can produce a high $R^2$ without any
+economic relationship.
+
+\begin{figure}[!tb]
+\centering
+\includegraphics[width=\textwidth]{fig/fig1_replication_series.pdf}
+\caption{The 2024 sample: GME closing price and sentiment, 2020--2021. Grey:
+values back-filled from the first observed day (4 January 2021); black: observed
+values.}
+\label{fig:replication}
+\end{figure}
+
+\subsection{Descriptive statistics}
+
+Table~\ref{tab:desc} describes the main sample. GME's abnormal returns are
+extreme: a standard deviation of \ARsd{} percentage points a day, a kurtosis of
+\ARkurt, and daily values between \ARmin\% and \ARmax\%. Range volatility averages
+\RVmean\% a day. The forums are busy but uneven: a median of \PostsMedian{} posts
+per day, peaking at \PostsMax. The ADF test rejects a unit root for every series
+used in the models, but not for the GME price level (Appendix
+Table~\ref{tab:unitroot}). The KPSS test rejects stationarity for volatility, tone
+and attention, which reflects slow changes in their level over the year --- such
+as the decline of activity after the squeeze --- rather than random walks.
+
+\begin{table}[!tb]
+\centering
+\caption{Descriptive statistics, main sample}
+\label{tab:desc}
+\begin{footnotesize}
+\setlength{\tabcolsep}{4pt}
+\input{tab/tab3_descriptive.tex}
+\end{footnotesize}
+\par\smallskip\parbox{0.95\textwidth}{\footnotesize \MainFirst{} -- \MainLast,
+\MainN{} sessions. Abnormal return: log return minus market-model prediction, in
+percent. Range volatility: Parkinson estimator, percent per day. Abnormal volume
+and attention: log deviations from the previous 20 sessions. Tone: post-weighted
+mean, before removal of forum means. Kurtosis is not excess kurtosis.}
+\end{table}
+
+\subsection{The 28 January 2021 restrictions}\label{sec:event}
+
+Table~\ref{tab:event} and Figure~\ref{fig:event} show the episode. Over the ten
+sessions before the restrictions, GME's cumulative abnormal return reached
+\CarGmePre{} log points, and the four meme peers also rose sharply (AMC:
+\CarAmcPre; KOSS: \CarKossPre), while Best Buy, a retailer outside the frenzy, did
+not move much (\CarBbyPre). On the day of the restrictions GME's abnormal return
+was \CarGmeZero{} log points (AMC: \CarAmcZero), and the next ten sessions added
+\CarGmePost. Best Buy's abnormal return was \CarBbyZero{} on the event day.
+
+\begin{table}[!tb]
+\centering
+\caption{Abnormal returns around 28 January 2021}
+\label{tab:event}
+\begin{small}
+\input{tab/tab4_event_study.tex}
+\end{small}
+\par\smallskip\parbox{0.92\textwidth}{\footnotesize Cumulative abnormal returns
+in log points (percent), market model estimated on 2019. $t$: CAR divided by the
+2019 residual standard deviation times the square root of the window length.}
+\end{table}
+
+\begin{figure}[!tb]
+\centering
+\includegraphics[width=\textwidth]{fig/fig4_event_study.pdf}
+\caption{Left: cumulative abnormal returns from ten sessions before to ten
+sessions after 28 January 2021. Right: r/GME posts per day (bars) and mean tone
+of the day's titles (lines, days with at least 50 posts); shaded: collection
+gaps.}
+\label{fig:event}
+\end{figure}
+
+The forums reacted to prices through their \emph{activity}, not their tone. The
+number of r/GME posts rose from \PostsJanTwentySix{} on 26 January to
+\PostsJanTwentySeven{} on 27 January, after GME's price had risen by
+\RetJanTwentySix{} and \RetJanTwentySeven{} log points in two sessions, and peaked at
+\PostsJanTwentyEight{} on the day of the restrictions. The tone of these posts
+did not turn pessimistic. Between 27 and 28 January, the mean FinBERT tone rose by
+\EvToneFTwentyEightDiff{} (Welch $t=\EvToneFTwentyEightT$) and the mean VADER
+score moved by \EvToneVTwentyEightDiff{} ($t=\EvToneVTwentyEightT$). On 29
+January the FinBERT tone was \EvToneFTwentyNineDiff{} above its 27 January level
+($t=\EvToneFTwentyNineT$; VADER: $t=\EvToneVTwentyNineT$), and on 2 February, when
+GME's return was \RetFebTwo{} log points, neither measure differed significantly from
+27 January (FinBERT: $t=\EvToneFFebTwoT$; VADER: $t=\EvToneVFebTwoT$). A price
+collapse that the forums did not cause brought more people to them, but did not
+make what they wrote more negative; if anything, the FinBERT tone became slightly
+less negative, which is closer to defiance than to a revision of beliefs. Since
+the number of posts nearly doubled, these comparisons mix changes in mood with
+changes in who was posting; either way, the forums as a whole did not turn
+pessimistic.
+
+\subsection{Tone, attention and returns}\label{sec:reg}
+
+Table~\ref{tab:reg} reports the regressions. In the predictive model
+(column~1), the previous session's tone does not predict GME's abnormal return
+(\bOneToneL{} per standard deviation, \pOneToneL), nor does attention
+(\bOneAttL, \pOneAttL). Both coefficients are negative, as in the first revised
+edition, but neither is significant; from 8 February (column~2) both are smaller
+in size and the attention coefficient changes sign (tone: \bTwoToneL,
+\pTwoToneL; attention: \bTwoAttL, \pTwoAttL).
+
+Column~3 tests H3 directly. If retail activity amplified the effect of tone, the
+interactions would be positive. The tone $\times$ volume interaction is
+\bThreeToneVolL{} (\pThreeToneVolL) and the tone $\times$ attention interaction
+is \bThreeToneAttL{} (\pThreeToneAttL): neither is significant, and the
+second has the wrong sign. With VADER tone, the tone $\times$ attention
+interaction is significant but negative (\bThreeVToneAttL, \pThreeVToneAttL):
+when attention was high, a more positive tone was followed by \emph{lower}
+returns, the opposite of amplification.
+On the same day (column~4), abnormal volume is the strongest companion of
+returns: one standard deviation of abnormal volume goes with an abnormal return
+\bFourVol{} points higher (\pFourVol), while same-day tone is not significant
+(\pFourTone) and neither interaction is (\pFourToneVol, \pFourToneAtt). With
+VADER, the same-day tone $\times$ volume interaction is again negative
+(\bFourVToneVol, \pFourVToneVol).
+
+Attention is more informative about the \emph{size} of price moves than about
+their direction. In the volatility model (column~5), one standard deviation of
+attention is followed by range volatility \bFiveAttL{} points higher the next
+day (\pFiveAttL); from 8 February the coefficient falls to \bSixAttL{}
+(\pSixAttL). The link between attention and volatility therefore rests largely on
+the peak of the squeeze. Appendix Table~\ref{tab:robust} repeats the key
+coefficients with VADER tone, with attention measured by distinct authors rather
+than posts, with winsorised returns, and from 8 February or 5 April 2021. Lagged
+tone never predicts returns on its own, the positive amplification predicted by
+H3 never appears, and attention predicts volatility only in the samples that
+include the end of January. One coefficient deserves a word: in the amplification
+model (column~3), the tone coefficient itself is negative and significant at 5\%
+(\bThreeToneL, \pThreeToneL), and only at 10\% with VADER (\pThreeVToneL) or
+winsorised returns (\pThreeWToneL). Like the interactions, it points to lower,
+not higher, returns after a more positive tone.
+
+\begin{table}[!tb]
+\centering
+\caption{GME abnormal returns and volatility: tone, attention and volume}
+\label{tab:reg}
+\begin{footnotesize}
+\setlength{\tabcolsep}{3pt}
+\input{tab/tab5_regressions.tex}
+\end{footnotesize}
+\par\smallskip\parbox{0.95\textwidth}{\footnotesize Tone (FinBERT), attention
+and abnormal volume are standardised: coefficients are the effect of one standard
+deviation, in percentage points. Newey--West standard errors (5 lags) in
+parentheses; $^{*}$, $^{**}$, $^{***}$: significance at 10\%, 5\%, 1\%. Columns 2
+and 6 start on 8 February 2021.}
+\end{table}
+
+\subsection{Testing for feedback}\label{sec:feedback}
+
+Table~\ref{tab:granger} reports the robust Granger tests. Tone does not help
+predict returns, with \LagBIC{} lag (\pGrToneRetFullB) or five (\pGrToneRetFullF),
+in the main sample or from 8 February. In the other direction the evidence is
+thin: returns help predict tone at one lag in the main sample (\pGrRetToneFullB)
+but not with five lags (\pGrRetToneFullF), nor from 8 February (\pGrRetTonePostB,
+\pGrRetTonePostF). With VADER tone, the one-lag test rejects from 8 February
+(\pGrRetToneVaderPostB) but not in the main sample (\pGrRetToneVaderFullB), and
+the estimated effect is negative: higher returns were followed by a slightly
+\emph{less} positive VADER tone. Rejections that depend on the lag length, the
+sample and the measure, with signs that differ, do not amount to the systematic
+price-to-belief channel that reflexivity requires.
+
+For attention, one direction is clear. Returns and volatility help predict
+attention with five lags, in the main sample and from 8 February (returns:
+\pGrRetAttFullF{} and \pGrRetAttPostF; volatility: \pGrVolAttFullF{} and
+\pGrVolAttPostF); the one-lag tests do not reject, as the responses are spread
+over several sessions (Figure~\ref{fig:lp}). In the other direction, attention
+does not help predict returns (\pGrAttRetFullF, \pGrAttRetPostF), and it helps
+predict volatility at one lag in the main sample (\pGrAttVolFullB) but not from 8
+February (\pGrAttVolPostB). Volume and attention do not predict each other
+(\pGrAttVoluFullF, \pGrVoluAttFullF).
+
+\begin{table}[!tb]
+\centering
+\caption{Two-way predictability: robust Granger tests}
+\label{tab:granger}
+\begin{small}
+\input{tab/tab6_granger.tex}
+\end{small}
+\par\smallskip\parbox{0.92\textwidth}{\footnotesize $p$-values of
+heteroskedasticity- and autocorrelation-robust Wald tests that the lags of $X$
+can be excluded from the equation of $Y$ ($X \nrightarrow Y$), in a system of
+abnormal return, range volatility, abnormal volume, tone (FinBERT) and attention,
+with the same-day VIX change.}
+\end{table}
+
+Figure~\ref{fig:lp} traces the responses with local projections. After a
+one-standard-deviation abnormal return, attention is \bLpAttRetFullTwo{} and
+\bLpAttRetFullThree{} standard deviations higher two and three sessions later
+(\pLpAttRetFullTwo, \pLpAttRetFullThree); from 8 February the response is
+\bLpAttRetPostOne{} the next session (\pLpAttRetPostOne) and \bLpAttRetPostTwo{}
+two sessions later (\pLpAttRetPostTwo). A volatility shock raises attention on the
+same session (\bLpAttVolFullZero, \pLpAttVolFullZero) and the next
+(\bLpAttVolFullOne, \pLpAttVolFullOne). The response of tone to returns is
+erratic: \bLpToneRetFullOne{} standard deviations the next session
+(\pLpToneRetFullOne), \bLpToneRetFullTwo{} two sessions later
+(\pLpToneRetFullTwo). After an attention shock, volatility is \bLpVolAttFullTwo{}
+points higher two sessions later (\pLpVolAttFullTwo), and cumulative abnormal
+returns turn negative, reaching \bLpCumAttFullSix{} points after six sessions
+(\pLpCumAttFullSix): attention-driven price pressure followed by reversal, as in
+\citet{da2011}. From 8 February neither response is significant (volatility after
+two sessions: \pLpVolAttPostTwo; cumulative return after six sessions:
+\pLpCumAttPostSix). After a tone shock, cumulative returns stay close to zero
+(\bLpCumToneFullFive{} points after five sessions, \pLpCumToneFullFive).
+
+\begin{figure}[!tb]
+\centering
+\includegraphics[width=\textwidth]{fig/fig5_local_projections.pdf}
+\caption{Local projections: response to a one-standard-deviation shock, with lags
+of the five variables and the VIX change as controls. Solid: main sample, with
+90\% Newey--West bands; dashed: from 8 February 2021. Tone and attention
+responses in standard deviations; returns and volatility in percentage points.}
+\label{fig:lp}
+\end{figure}
+
+\subsection{Peers, placebos and permutations}\label{sec:placebo}
+
+Table~\ref{tab:peers} re-estimates the predictive model for other stocks with the
+same GameStop Reddit measures. The forums' tone and attention do not predict the
+returns of Best Buy or of the market, as expected; but they do not predict
+GameStop's either, and among the \PeerTotal{} coefficients of the meme peers
+\PeerSigFive{} significant at 5\% (BB, attention, from 8 February), about what
+chance would produce. The permutation test points the same way: when the Reddit series are
+shifted against market data by every lag of at least 20 sessions, a $t$
+statistic as large as the actual one for tone (\tPermFullToneL) arises with
+probability \pPermFullToneL{} (\nPermFull{} shifts), and for attention
+(\tPermFullAttL) with probability \pPermFullAttL; from 8 February these
+probabilities are \pPermPostToneL{} and \pPermPostAttL.
+
+\begin{table}[!tb]
+\centering
+\caption{The same Reddit measures and other stocks}
+\label{tab:peers}
+\begin{small}
+\setlength{\tabcolsep}{4pt}
+\input{tab/tab7_peers.tex}
+\end{small}
+\par\smallskip\parbox{0.92\textwidth}{\footnotesize Coefficients of GME forum tone
+and attention (standardised) in the predictive model of each stock's abnormal
+return (SPY: raw return), with the stock's own lagged return and abnormal volume.
+Newey--West standard errors in parentheses.}
+\end{table}
+
+\subsection{Wavelet coherence}\label{sec:wavelet-results}
+
+Figure~\ref{fig:wtc} shows the wavelet coherence. Between tone and abnormal
+returns, \WtcToneShare\% of the time--frequency plane inside the cone of
+influence is significant at 5\%, about what chance alone would produce. Between
+attention and volatility, \WtcAttShare\% of the plane is significant;
+\WtcAttInphase\% of the significant cells are in phase, and attention leads in
+\WtcAttLeads\% of them. Attention and volatility moved together through the year,
+with no strong lead of one over the other.
+
+\begin{figure}[!tb]
+\centering
+\includegraphics[width=\textwidth]{fig/fig6_wavelet.pdf}
+\caption{Wavelet coherence. Top: tone (FinBERT) and abnormal return. Bottom:
+attention and range volatility. Thick contours: 5\% significance; hatched:
+outside the cone of influence; arrows: phase (pointing right, in phase; left,
+anti-phase).}
+\label{fig:wtc}
+\end{figure}
+
+\section{Discussion}\label{sec:discussion}
+
+\subsection{Interpretation}
+
+\paragraph{H1 (reflexivity).} In its usual reading --- beliefs move prices and
+prices move beliefs --- H1 is not supported. The tone of posts does not help
+predict returns; returns leave only faint traces in tone, which depend on the
+lag, the sample and the measure and do not share a sign; and a price collapse
+that the forums did not cause did not make their tone more negative. A narrower
+loop is visible in the forums' \emph{activity}. High returns and high volatility
+are followed by abnormal posting, throughout 2021. In the other direction,
+abnormal posting was followed by larger price swings and then by a reversal of
+returns, but only at the peak of the squeeze, at the end of January 2021. Read
+through Soros's lens, prices did shape participants' behaviour --- they brought
+people to the forums --- and for a few weeks that activity fed back into more
+violent price moves; but nothing in the data shows the self-reinforcing
+\emph{directional} loop, from optimism to rising prices to more optimism, that
+the 2024 edition described.
+
+\paragraph{H2 (sentiment predicts prices).} Not supported. Neither tone measure
+predicts GameStop's next-day abnormal return, in the main sample, after the
+squeeze, from April, or with winsorised returns. The point estimates are
+negative in the main sample, but the permutation test shows that shifted,
+unrelated Reddit series produce coefficients as large with a probability of
+\pPermFullToneL{} for tone.
+
+\paragraph{H3 (amplification).} Not supported as formulated: the interactions
+between tone and volume or attention are never significantly positive, and the
+only significant ones, with VADER, are negative. Retail activity matters in
+another way. Abnormal volume is the strongest same-day companion of returns, and
+at the peak of the squeeze abnormal attention was followed by higher volatility.
+Retail behaviour amplified the size of price moves, not the effect of tone.
+
+This pattern is close to two findings of the attention literature: that
+message-board postings help predict volatility much more than returns
+\citep{antweiler2004}, and that attention-driven retail buying pushes prices up
+before they reverse \citep{da2011,barber2022}. It suggests that what
+retail investors wrote mattered less than how many of them were paying attention.
+
+\subsection{Alternative explanations and limits}
+
+\begin{itemize}
+\item \textbf{Measurement.} Only titles are scored, and neither VADER nor FinBERT
+was built for the language of meme-stock forums, where irony, slang and emojis
+carry much of the meaning; FinBERT reads most titles as neutral. A null result for
+tone may therefore reflect a poor measure as much as an absent effect. Attention,
+which needs no language model, is measured more reliably.
+\item \textbf{Coverage.} The data cover forums dedicated to GameStop, not
+r/WallStreetBets; the build-up of the squeeze, before 21 January 2021, is not
+observed, and the main sample starts at its peak. Several days, including
+18--26 March 2021, have no post.
+\item \textbf{Frequency.} Feedback between posts and prices may operate within the
+day, which daily data cannot see; same-day associations have no direction.
+\item \textbf{Common drivers.} News about the company, options activity, short
+interest and broker decisions may have moved both the forums and the price.
+Predictability is not causality, except in the event study, where the timing of
+the shock was set by brokers.
+\item \textbf{Inference.} The sample has about two hundred sessions and returns
+with extreme tails. Many tests are reported; I give weight only to results that
+hold across lag lengths, samples and the permutation test.
+\end{itemize}
+
+\section{Comparison with the earlier editions}\label{sec:compare}
+
+\begin{small}
+\begin{tabular}{@{}L{0.16\textwidth}L{0.21\textwidth}L{0.25\textwidth}L{0.28\textwidth}@{}}
+\toprule
+Point & 2024 edition & First revised edition (Nov.\ 2026) & This version (Dec.\ 2026) \\
+\midrule
+Reddit data & 2023 release, three forums, duplicates kept & Same file, one day of
+duplicates set aside & 2022 release, four forums, \PostsTotal{} distinct posts in
+2021 \\[2pt]
+Sample & 501 days, Jan.\ 2020 -- Dec.\ 2021, 2020 back-filled & 151 sessions, 5
+Jan.\ -- 26 Aug.\ 2021 & \MainN{} sessions, \MainFirst{} -- \MainLast \\[2pt]
+Tone measure & VADER & VADER & VADER and FinBERT, with reliability \\[2pt]
+Sentiment--price link & Correlation $-0.897$; OLS $R^2=0.82$ & Artefact of the
+back-fill; no same-day link & No same-day link with either measure \\[2pt]
+Sentiment as leading indicator & Asserted from the wavelet heatmap & Lower next-day
+returns, during the squeeze only & No significant prediction on its own, even in
+the squeeze sessions covered \\[2pt]
+Feedback & Supported & None found & None for tone; returns and volatility predict
+attention all year \\[2pt]
+Amplification (H3) & Asserted & Not tested directly & Interactions tested: not
+supported; attention preceded volatility at the peak of the squeeze \\[2pt]
+Volume & Small negative effect on price level & Strong same-day association &
+Strongest same-day companion of returns \\[2pt]
+Wavelet coherence & Higher at low frequencies & Not significant for sentiment &
+Chance level for tone; extensive for attention and volatility \\[2pt]
+Main message & Reflexivity and sentiment drive meme stocks & A short reflexive
+episode in January 2021 & Prices drive attention all year; attention fed back
+into volatility for a few weeks; tone plays no measurable part \\
+\bottomrule
+\end{tabular}
+\end{small}
+
+\section{Recommendations}
+
+\paragraph{Investors.} The tone of Reddit posts is not a usable trading signal for
+GameStop, during or after the squeeze. Surges of activity on the forums go with
+large price swings and are better read as warnings of risk than as forecasts of
+direction; in such conditions position size and stop-losses matter more than
+sentiment indicators.
+
+\paragraph{Companies.} Firms at the centre of retail attention should expect
+surges of online activity to come with high volatility, and benefit from clear
+and timely communication when such surges begin.
+
+\paragraph{Regulators.} Monitoring retail activity --- post volumes, new
+participants, trading volume --- seems more useful than monitoring tone. The
+financial-education recommendation of the 2024 edition stands: the speed at which
+attention-driven episodes form and unwind is precisely what inexperienced
+investors underestimate.
+
+\paragraph{Research.} Natural extensions are intraday data, the
+r/WallStreetBets archive, the text of comments rather than titles, language models
+trained on forum language, and options data, which would help separate the
+retail channel from the hedging flows of market makers.
+
+\section{Conclusion}
+
+This dissertation set out to test whether reflexivity and Reddit sentiment
+explain meme-stock prices. The original answer --- a strong, sentiment-driven
+reflexive dynamic --- rested on an artefact of data construction. With the most
+complete version of the data, two measures of tone and tests in both directions,
+the answer is narrower and more precise. What GameStop's forums \emph{said} did
+not move its price, and the price left at most faint traces in it. How
+\emph{much} they posted followed the price throughout 2021, and at the peak of
+the squeeze it was followed by larger price swings and a reversal. If
+reflexivity describes the episode, it is a reflexivity of attention and
+volatility, concentrated in a few weeks: prices drew people in, and their
+activity made prices move more, in no predictable direction.
+
+\section*{Reproducibility}
+\addcontentsline{toc}{section}{Reproducibility}
+
+The Reddit aggregates are built by \texttt{build\_reddit\_daily.py} from the four
+post-level files of the 2022 release \citep{han2022data}, which are public and
+are not redistributed here because they contain user names; FinBERT scores are
+computed by \texttt{finbert\_titles.py} (model \texttt{ProsusAI/finbert},
+revision \texttt{0bc2ac1}, run on CPU). The daily aggregates are published in
+\texttt{data/reddit\_daily\_2021.csv} with the data-quality counts. All tables,
+figures and numbers in the text are produced by \texttt{revised\_analysis.py}
+(Python, with pandas, statsmodels, arch, pycwt, matplotlib and yfinance), which
+also writes them to \texttt{results.json}. Market data are downloaded from Yahoo
+Finance and not redistributed. Random draws use fixed seeds.
+
+\input{refs.tex}
+
+\appendix
+\section{Additional tables}
+
+\begin{table}[H]
+\centering
+\caption{Unit-root and stationarity tests}
+\label{tab:unitroot}
+\begin{small}
+\input{tab/tabA1_unitroot.tex}
+\end{small}
+\par\smallskip\parbox{0.92\textwidth}{\footnotesize GME log price: 2020--2021.
+Other series: main sample. ADF: null of a unit root \citep{dickey1979}, lag length
+by AIC. KPSS: null of stationarity \citep{kpss1992}. Constant included.}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Robustness of the key coefficients}
+\label{tab:robust}
+\begin{footnotesize}
+\setlength{\tabcolsep}{3pt}
+\input{tab/tabA2_robustness.tex}
+\end{footnotesize}
+\par\smallskip\parbox{0.95\textwidth}{\footnotesize Columns 1--2: predictive
+model (Table~\ref{tab:reg}, column 1); columns 3--4: amplification model
+(column 3); column 5: volatility model (column 5). Standardised regressors,
+Newey--West standard errors in parentheses.}
+\end{table}
+
+
+\end{document}

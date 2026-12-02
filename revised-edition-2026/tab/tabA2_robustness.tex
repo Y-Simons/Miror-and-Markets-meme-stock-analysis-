@@ -1,0 +1,20 @@
+\begin{tabular}{lcccccc}
+\toprule
+ & \multicolumn{4}{c}{Abnormal return$_t$} & Volatility$_t$ & \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-6}
+Specification & Tone$_{t-1}$ & \shortstack{Atten-\\tion$_{t-1}$} & \shortstack{Tone $\times$\\volume} & \shortstack{Tone $\times$\\attention} & \shortstack{Atten-\\tion$_{t-1}$} & $N$ \\
+\midrule
+Baseline (FinBERT, main sample) & $-2.30$ & $-1.95$ & $1.10$ & $-3.01$ & $4.62^{**}$ & 220 \\
+ & $(1.45)$ & $(2.54)$ & $(1.98)$ & $(2.62)$ & $(2.24)$ & \\
+VADER tone & $-2.12$ & $-1.45$ & $1.14$ & $-5.35^{***}$ & $4.73^{**}$ & 220 \\
+ & $(1.43)$ & $(2.46)$ & $(1.05)$ & $(1.95)$ & $(2.26)$ & \\
+Attention: distinct authors & $-2.28$ & $-1.90$ & $1.04$ & $-2.70$ & $4.52^{**}$ & 220 \\
+ & $(1.44)$ & $(2.46)$ & $(1.97)$ & $(2.45)$ & $(2.28)$ & \\
+Winsorised returns (1\%, 99\%) & $-1.89$ & $-1.12$ & $1.09$ & $-2.52$ & $4.62^{**}$ & 220 \\
+ & $(1.24)$ & $(2.01)$ & $(1.69)$ & $(2.29)$ & $(2.24)$ & \\
+From 8 February 2021 & $-0.76$ & $0.57$ & $2.00$ & $-3.31$ & $1.39$ & 211 \\
+ & $(0.94)$ & $(1.14)$ & $(1.39)$ & $(2.54)$ & $(0.97)$ & \\
+From 5 April 2021 & $0.33$ & $-0.26$ & $0.51$ & $-0.16$ & $0.71$ & 187 \\
+ & $(0.47)$ & $(1.75)$ & $(0.50)$ & $(1.53)$ & $(0.61)$ & \\
+\bottomrule
+\end{tabular}

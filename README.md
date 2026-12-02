@@ -8,9 +8,13 @@ Supervisor: Gabriel Giménez-Roche. Submitted 31 August 2024.
 📄 **[Read the dissertation (PDF)](dissertation/Simons_NEOMA_MSc_dissertation_Mirrors-and-Markets.pdf)** —
 original version, unchanged.
 
-📘 **[Revised edition, 2026 (PDF)](revised-edition-2026/Simons_NEOMA_MSc_dissertation_revised-edition-2026.pdf)** —
-same question and data sources, corrected data construction and re-run analysis
-(see below).
+📘 **[Revised edition, 2026 — second version, December 2026 (PDF)](revised-edition-2026/Simons_NEOMA_MSc_dissertation_revised-edition-2026.pdf)** —
+same question and data sources, complete and de-duplicated Reddit data, corrected
+analysis (see below). The first version of the revised edition (25 November 2026)
+remains available:
+[PDF](https://github.com/Y-Simons/Miror-and-Markets-meme-stock-analysis-/blob/revised-edition-v1/revised-edition-2026/Simons_NEOMA_MSc_dissertation_revised-edition-2026.pdf)
+and sources at tag
+[`revised-edition-v1`](https://github.com/Y-Simons/Miror-and-Markets-meme-stock-analysis-/tree/revised-edition-v1/revised-edition-2026).
 
 ## Research question
 
@@ -78,21 +82,58 @@ Cascades and GARCH-MIDAS — GameStop, 2020–2024* (draft, May 2026).
 
 ## Revised edition (2026)
 
-[`revised-edition-2026/`](revised-edition-2026/) replicates the 2024 regression
-exactly (R² = 0.820) and shows why it cannot be interpreted: the Reddit data
-start on 4 January 2021, and the whole of 2020 — half of the sample — carried the
-sentiment of the first two posts, copied backwards. It then re-runs the analysis
-on the period actually covered (5 January – 26 August 2021, 151 sessions) with
-returns, robust standard errors, two-way Granger tests and wavelet coherence with
-significance testing (`revised_analysis.py`, fully reproducible; an erratum is
-included). Main revised findings:
+[`revised-edition-2026/`](revised-edition-2026/) keeps the research question, the
+three hypotheses and the data sources, and redoes the analysis. It is fully
+reproducible, and an erratum is included. Every number in the text is generated
+from `results.json` by `revised_analysis.py`.
 
-- Daily sentiment does not move with same-day returns, and returns never help
-  predict sentiment: no two-way (reflexive) loop is visible in daily data.
-- Lagged sentiment and attention predict lower next-day returns and attention
-  predicts volatility, but only because of the January 2021 short squeeze;
-  outside it none of these relationships survives.
-- Trading volume is the most robust companion of GME returns.
+**What both 2026 versions changed compared with the original (2024).** The 2024
+regression is replicated exactly (R² = 0.820) and shown to be uninterpretable: the
+Reddit data start on 4 January 2021, and the whole of 2020 — half of the sample —
+carried the sentiment of the first two posts, copied backwards. The analysis is
+re-run on days actually covered, with returns instead of price levels, robust
+standard errors, two-way Granger tests and wavelet coherence with significance
+testing.
+
+**What the second version (December 2026) adds to the first (November 2026):**
+
+- **Complete data.** The 2022 release of the same Reddit data
+  ([Harvard Dataverse, doi:10.7910/DVN/TUMIPC](https://doi.org/10.7910/DVN/TUMIPC),
+  CC0) replaces the truncated 2023 file. The sample now covers the whole of 2021 and
+  four forums, including r/Superstonk: 780,647 distinct posts.
+- **De-duplication.** 806,034 rows (80.6%) of the r/GME file used until now were
+  exact duplicates, not only the 603,691 rows dated 16 March 2021. All are removed.
+  21 collection-gap days are identified, and the sessions that include one are
+  treated as missing.
+- **Two tone measures.** VADER, plus FinBERT (`ProsusAI/finbert`) run on all
+  755,671 distinct titles, with a reliability measure for each daily series.
+- **Better market variables.** Market-adjusted returns, range-based volatility,
+  and abnormal volume and attention.
+- **Event study of 28 January 2021**, comparing GME with meme peers (AMC, BB, NOK,
+  KOSS) and a non-meme retailer (BBY).
+- **Robust two-way tests** in a five-variable system, local projections, direct
+  tests of the amplification hypothesis (interactions), placebo regressions on
+  other stocks, and permutation tests.
+- **Corrections to the first version**, listed in the document.
+
+**Main findings (second version):**
+
+- The tone of posts does not predict GameStop's returns. Returns leave at most
+  faint, inconsistent traces in tone, and the price collapse after the broker
+  restrictions did not make the forums more pessimistic.
+- No amplification. The interactions between tone and volume or attention are
+  never significantly positive.
+- Prices drive attention. High returns and volatility are followed by abnormal
+  posting throughout 2021. Abnormal posting was followed by higher volatility and
+  a reversal of returns only at the peak of the squeeze.
+- Trading volume is the strongest same-day companion of GME returns.
+- If there was a reflexive loop, it ran through attention and volatility, not
+  through the tone of what retail investors wrote.
+
+Only daily aggregates of the Reddit data are published
+([`revised-edition-2026/data/`](revised-edition-2026/data/)). The post-level files
+contain user names and are not redistributed. Market data are downloaded from
+Yahoo Finance by the script and are not redistributed either.
 
 ## Repository
 
@@ -100,7 +141,8 @@ included). Main revised findings:
 dissertation/          final dissertation (PDF, original)
 analysis/              analysis script (last saved version, 1 Sep 2024)
 data/                  daily Reddit sentiment used as input
-revised-edition-2026/  revised edition (PDF), Python analysis, LaTeX source, figures, tables
+revised-edition-2026/  revised edition, second version (PDF), LaTeX source, Python scripts,
+                       daily Reddit aggregates (data/), figures, tables, results.json
 paper-2026/            2026 follow-up paper (draft)
 ```
 
@@ -108,3 +150,7 @@ paper-2026/            2026 follow-up paper (draft)
 
 Han, J. & Iliadis, A. *GameStop Reddit Dataset* (2023), Temple University —
 public domain.
+
+Han, J. *Reddit Dataset on Meme Stock: GameStop*, version 3 (2022), Harvard
+Dataverse, [doi:10.7910/DVN/TUMIPC](https://doi.org/10.7910/DVN/TUMIPC) — CC0
+(used in the second version of the revised edition).
