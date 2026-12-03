@@ -128,8 +128,8 @@ with local projections; permutation tests guard against spurious predictability.
 because posts written after the close fall inside the next close-to-close return.
 (ix) Errors of the first revised edition are corrected (see below). (x) A
 pre-registered extension seeks conclusive answers with equivalence tests and a
-panel of meme stocks and matched peers, using Wikipedia attention
-(Section~\ref{sec:extension}).
+panel of meme stocks and matched peers, using Wikipedia attention, and confirms
+one result out of sample on 2025--2026 (Section~\ref{sec:extension}).
 \vspace{4pt}
 \end{minipage}}
 
@@ -928,7 +928,7 @@ the permutation test places the estimate within the range produced by unrelated
 timing (\pPermFullToneL). The test is not very powerful, so the result is an
 absence of evidence of a large effect rather than evidence of no effect.
 
-\paragraph{H3 (amplification).} Partly supported, and fragile. The tone $\times$
+\paragraph{H3 (amplification).} Not confirmed: the support is partial and fragile. The tone $\times$
 volume interaction is positive, as H3 predicts, and significant at 5\% in the main
 sample; it weakens after the squeeze and disappears from April, and the tone
 $\times$ attention interaction has the opposite sign. Abnormal volume goes with
@@ -1060,9 +1060,9 @@ data cannot see.
 
 \paragraph{Answers to the hypotheses of 2024.}
 \begin{itemize}
-\item \textbf{H1 (reflexivity): rejected} as a robust driver. Tone and prices do not
-feed each other; attention does not predict prices; and the price-to-attention
-link was not stable over time. A reflexive episode at the peak of the squeeze
+\item \textbf{H1 (reflexivity): rejected} as a robust driver. Tone does not predict
+prices, and prices leave only a brief, reverting trace in tone; attention does not
+predict prices; and the price-to-attention link was not stable over time. A reflexive episode at the peak of the squeeze
 cannot be excluded, but it is not visible in daily data.
 \item \textbf{H2 (sentiment predicts prices): not supported.} No tone measure
 predicts returns; a small effect cannot be ruled out.
@@ -1082,8 +1082,12 @@ revision \texttt{0bc2ac1}, run on CPU). The daily aggregates are published in
 figures and numbers in the text are produced by \texttt{revised\_analysis.py}
 (Python, with pandas, statsmodels, arch, pycwt, matplotlib and yfinance), which
 also writes them to \texttt{results.json}. Market data are downloaded from Yahoo
-Finance and not redistributed. Random draws use fixed seeds, and the package
-versions are listed in \texttt{requirements.txt}.
+Finance and not redistributed. The Wikipedia page views are downloaded by
+\texttt{get\_wikipedia\_views.py} and published in \texttt{data/} (CC0). The two
+pre-registered plans, \texttt{analysis\_plan\_extension.md} and
+\texttt{confirmation\_plan\_2025\_2026.md}, were each committed to the repository
+before the computations they describe. Random draws use fixed seeds, and the
+package versions are listed in \texttt{requirements.txt}.
 
 \input{refs.tex}
 
