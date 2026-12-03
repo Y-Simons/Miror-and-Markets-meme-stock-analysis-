@@ -1,15 +1,15 @@
-\begin{tabular}{lrrrr}
+\begin{tabular}{lrrrrrrrr}
 \toprule
- & \multicolumn{2}{c}{ADF} & \multicolumn{2}{c}{KPSS} \\
-\cmidrule(lr){2-3}\cmidrule(lr){4-5}
-Series & stat. & $p$ & stat. & $p$ \\
+ & \multicolumn{3}{c}{ADF, lags by AIC} & \multicolumn{3}{c}{ADF, lags by BIC} & \multicolumn{2}{c}{KPSS} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-9}
+Series & lags & stat. & $p$ & lags & stat. & $p$ & stat. & $p$ \\
 \midrule
-GME log price, 2020--2021 & $-$0.67 & 0.851 & 3.431 & 0.000 \\
-Abnormal return & $-$6.06 & 0.000 & 0.085 & 0.665 \\
-Range volatility & $-$3.07 & 0.029 & 0.996 & 0.003 \\
-Abnormal volume & $-$7.08 & 0.000 & 0.071 & 0.747 \\
-Tone, FinBERT & $-$3.53 & 0.007 & 1.044 & 0.002 \\
-Tone, VADER & $-$4.78 & 0.000 & 0.871 & 0.005 \\
-Abnormal attention & $-$6.14 & 0.000 & 0.613 & 0.021 \\
+GME log price, 2020--2021 & 16 & $-$0.67 & 0.851 & 4 & $-$0.83 & 0.811 & 3.431 & 0.000 \\
+Abnormal return & 14 & $-$3.79 & 0.003 & 9 & $-$9.83 & 0.000 & 0.064 & 0.792 \\
+Range volatility & 12 & $-$4.06 & 0.001 & 12 & $-$4.06 & 0.001 & 0.925 & 0.004 \\
+Abnormal volume & 0 & $-$6.89 & 0.000 & 0 & $-$6.89 & 0.000 & 0.057 & 0.834 \\
+Tone, FinBERT & 13 & $-$1.47 & 0.554 & 0 & $-$7.75 & 0.000 & 0.857 & 0.005 \\
+Tone, VADER & 2 & $-$5.28 & 0.000 & 2 & $-$5.28 & 0.000 & 0.754 & 0.009 \\
+Abnormal attention & 10 & $-$6.20 & 0.000 & 0 & $-$3.44 & 0.010 & 0.492 & 0.042 \\
 \bottomrule
 \end{tabular}

@@ -8,7 +8,10 @@
 
 The post-level files contain user names and post titles; they are not redistributed here.
 Exact duplicate rows are removed and each post is counted once. r/Superstonk is used from
-5 April 2021, when its collection becomes complete. No post is dated 18–26 March 2021.
+5 April 2021, when its collection becomes complete. The collection has gaps, some of them
+inside days (for example 26–27 January and 18–26 March 2021): they are located from the
+order of Reddit's sequential post identifiers, and the share of each day that is missing is
+given in the audit file. The source gives dates but no times.
 
 | Column | Meaning |
 |---|---|
@@ -24,5 +27,7 @@ Exact duplicate rows are removed and each post is counted once. r/Superstonk is 
 | `finbert_scored` | number of titles scored by FinBERT |
 
 `reddit_daily_2021_audit.json` — data-quality counts: rows, exact duplicates and posts used
-per forum, title-level comparison of the two tone measures, and how the r/GME file of the
-2023 Temple University release (used in 2024) relates to the 2022 release.
+per forum, title-level comparison of the two tone measures, how the r/GME file of the
+2023 Temple University release (used in 2024) relates to the 2022 release, and the
+collection gaps (`intraday_gaps`: method, each gap's length in days, and the missing share
+of each affected day).

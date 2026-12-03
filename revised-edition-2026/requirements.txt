@@ -1,0 +1,17 @@
+# Versions used for the second version of the revised edition (Python 3.14.3, Windows, CPU).
+# revised_analysis.py
+pandas==3.1.2
+numpy==2.5.5
+scipy==1.18.1
+statsmodels==0.15.0
+arch==9.0.0
+matplotlib==3.11.2
+yfinance==1.8.0
+# pycwt: installed from PyPI as version 0.5.0b0; the package reports its own version as
+# 0.4.0b1.dev10+g3343016af (a build of commit 3343016af of the pycwt git repository)
+pycwt==0.5.0b0
+# build_reddit_daily.py and finbert_titles.py
+pyarrow==26.0.1
+torch==2.15.0
+transformers==5.25.0
+huggingface_hub==2.5.0

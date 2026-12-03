@@ -88,7 +88,8 @@ reproducible, and an erratum is included. Every number in the text is generated
 from `results.json` by `revised_analysis.py`.
 
 **What both 2026 versions changed compared with the original (2024).** The 2024
-regression is replicated exactly (R² = 0.820) and shown to be uninterpretable: the
+regression is replicated closely (R² = 0.820 on 504 sessions, against 501 in 2024)
+and shown to be uninterpretable: the
 Reddit data start on 4 January 2021, and the whole of 2020 — half of the sample —
 carried the sentiment of the first two posts, copied backwards. The analysis is
 re-run on days actually covered, with returns instead of price levels, robust
@@ -101,34 +102,47 @@ testing.
   ([Harvard Dataverse, doi:10.7910/DVN/TUMIPC](https://doi.org/10.7910/DVN/TUMIPC),
   CC0) replaces the truncated 2023 file. The sample now covers the whole of 2021 and
   four forums, including r/Superstonk: 780,647 distinct posts.
-- **De-duplication.** 806,034 rows (80.6%) of the r/GME file used until now were
-  exact duplicates, not only the 603,691 rows dated 16 March 2021. All are removed.
-  21 collection-gap days are identified, and the sessions that include one are
-  treated as missing.
+- **De-duplication.** 806,034 rows of the r/GME file used until now (80.6% of its
+  999,999 rows in the 2023 release; 78.0% of the 2022 file) were exact duplicates,
+  not only the 603,691 rows dated 16 March 2021. All are removed.
+- **Collection gaps, including inside days.** Reddit post identifiers are sequential
+  across the whole site, so gaps can be located from their order. 33 days are
+  incomplete, 18 of them almost entirely (including 26–27 January 2021). The 24
+  sessions that include one are treated as missing.
+- **Timing.** The source gives dates but no times. Posts written after the close
+  fall inside the next close-to-close return, so the open-to-close and overnight
+  parts of the return are tested separately.
 - **Two tone measures.** VADER, plus FinBERT (`ProsusAI/finbert`) run on all
   755,671 distinct titles, with a reliability measure for each daily series.
 - **Better market variables.** Market-adjusted returns, range-based volatility,
   and abnormal volume and attention.
 - **Event study of 28 January 2021**, comparing GME with meme peers (AMC, BB, NOK,
   KOSS) and a non-meme retailer (BBY).
-- **Robust two-way tests** in a five-variable system, local projections, direct
-  tests of the amplification hypothesis (interactions), placebo regressions on
-  other stocks, and permutation tests.
+- **Robust two-way tests** in a five-variable system with a correction for multiple
+  testing, local projections, direct tests of the amplification hypothesis
+  (interactions), placebo regressions on other stocks, and permutation tests.
 - **Corrections to the first version**, listed in the document.
 
 **Main findings (second version):**
 
-- The tone of posts does not predict GameStop's returns. Returns leave at most
-  faint, inconsistent traces in tone, and the price collapse after the broker
-  restrictions did not make the forums more pessimistic.
-- No amplification. The interactions between tone and volume or attention are
-  never significantly positive.
-- Prices drive attention. High returns and volatility are followed by abnormal
-  posting throughout 2021. Abnormal posting was followed by higher volatility and
-  a reversal of returns only at the peak of the squeeze.
-- Trading volume is the strongest same-day companion of GME returns.
-- If there was a reflexive loop, it ran through attention and volatility, not
-  through the tone of what retail investors wrote.
+- **No robust evidence of a reflexive loop** between GameStop's price and what its
+  retail investors wrote.
+- **Tone does not predict returns**, in any sample or specification. The test has
+  limited power, so a modest effect cannot be excluded.
+- **Prices leave only a short trace in tone.** Holding the day's tone fixed, a
+  higher return is followed by a slightly *less* positive tone the next session,
+  which is a reverting reaction, not a self-reinforcing one. The price collapse
+  after the broker restrictions did not make the forums more pessimistic.
+- **Returns tend to be followed by more posting.**
+- **The links from attention back to prices are fragile:**
+  - attention predicted lower intraday returns only when the last days of January
+    2021 are included;
+  - its link with later volatility depends on the lag length and the controls.
+- **Amplification (H3): partial and fragile support.** The tone × abnormal volume
+  interaction is positive and significant in the main sample (3.47, p = 0.029).
+  It weakens after the squeeze and disappears from April 2021, and the tone ×
+  attention interaction has the opposite sign.
+- **Multiple testing.** Of 24 Granger tests, only 2 survive a Holm correction.
 
 Only daily aggregates of the Reddit data are published
 ([`revised-edition-2026/data/`](revised-edition-2026/data/)). The post-level files

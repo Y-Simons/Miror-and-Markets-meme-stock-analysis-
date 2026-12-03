@@ -47,7 +47,7 @@ POST = pd.Timestamp("2021-02-08")         # first session after the squeeze wind
 SS_START = pd.Timestamp("2021-04-05")     # r/Superstonk collection complete from this date
 END = pd.Timestamp("2021-12-31")
 MIN_POSTS = 20                            # sentiment of a session needs at least 20 posts
-GAP_RATIO = 0.05                          # collection gap: fewer posts than 5% of the local median
+GAP_SHARE = 0.10                          # a day is incomplete when 10% of it or more is a collection gap
 HAC_LAGS = 5
 TICK = ["GME", "AMC", "BB", "NOK", "KOSS", "BBY", "SPY"]
 MEME = ["AMC", "BB", "NOK", "KOSS"]
@@ -90,6 +90,14 @@ for t in TICK:
     ar[t] = ret[t] - m.params["const"] - m.params["SPY"] * ret["SPY"]
     R["market_model"][t] = {"alpha": float(m.params["const"]), "beta": float(m.params["SPY"]),
                             "sigma": float(np.sqrt(m.scale)), "n": int(m.nobs)}
+# the two parts of GME's daily return: overnight (close t-1 -> open t) and open-to-close (open t ->
+# close t), each with its own 2019 market model
+ret_on = pd.DataFrame({t: 100 * np.log(px[f"{t}_Open"] / px[f"{t}_Close"].shift(1)) for t in ["GME", "SPY"]})
+ret_oc = pd.DataFrame({t: 100 * np.log(px[f"{t}_Close"] / px[f"{t}_Open"]) for t in ["GME", "SPY"]})
+for nm_, rr in [("on", ret_on), ("oc", ret_oc)]:
+    e_ = rr.loc["2019-01-03":"2019-12-31"]
+    m = sm.OLS(e_["GME"], sm.add_constant(e_["SPY"]), missing="drop").fit()
+    ar["GME_" + nm_] = rr["GME"] - m.params["const"] - m.params["SPY"] * rr["SPY"]
 
 # =========================================================================== 1. replication of 2024
 s0 = pd.read_csv(ORIG, parse_dates=["date"], index_col="date")
@@ -133,14 +141,18 @@ audit = json.load(open(AUDIT, encoding="utf-8"))
 R["audit"] = audit
 rd = pd.read_csv(REDDIT, parse_dates=["date"])
 rd = rd[rd["date"] <= END]
-# collection gaps: calendar days with no post, or fewer than GAP_RATIO times the median of the
-# non-empty days of the surrounding fortnight; sessions containing such a day get no Reddit value
-tot_day = rd.groupby("date")["posts"].sum().reindex(pd.date_range("2021-01-04", END), fill_value=0)
-med_day = tot_day.replace(0, np.nan).rolling(15, center=True, min_periods=3).median()
-ratio_day = (tot_day / med_day).fillna(0)
-gap_days = tot_day.index[ratio_day < GAP_RATIO]
+# collection gaps, located from the order of Reddit's post ids by build_reddit_daily.py: a calendar
+# day is incomplete when at least GAP_SHARE of it falls in a gap; sessions containing such a day
+# get no Reddit value
+ig = audit["intraday_gaps"]
+share_day = pd.Series(ig["missing_share_by_day"], dtype=float)
+share_day.index = pd.to_datetime(share_day.index)
+gap_days = share_day.index[share_day >= GAP_SHARE].sort_values()
 R["gap_days"] = [d.strftime("%Y-%m-%d") for d in gap_days]
-R["gap_ratio_next_lowest"] = float(ratio_day[ratio_day >= GAP_RATIO].min())
+R["gap_full_days"] = int((share_day >= 0.9).sum())
+R["gap_events"] = len(ig["gaps"])
+R["gap_min_length"] = float(min(g_["length_days"] for g_ in ig["gaps"]))
+R["gap_partial_days"] = [d.strftime("%Y-%m-%d") for d in share_day.index[(share_day >= GAP_SHARE) & (share_day < 0.9)]]
 GAPS = []                                  # consecutive gap days as (first, last) ranges
 for d in gap_days:
     if GAPS and (d - GAPS[-1][1]).days == 1:
@@ -238,6 +250,7 @@ for c in ["S", "raw", "se2"]:
 
 P = pd.DataFrame(index=S21)
 P["R"], P["AR"], P["RV"], P["AV"] = ret["GME"], ar["GME"], rv["GME"], abvol["GME"]
+P["ARoc"], P["ARon"] = ar["GME_oc"], ar["GME_on"]
 P["dVIX"] = dvix
 P["S"], P["SV"] = tf["S"], tv["S"]
 P["S_raw"], P["SV_raw"] = tf["raw"], tv["raw"]
@@ -333,13 +346,18 @@ for name, ser in [("GME log price, 2020--2021", np.log(rep["Close"])),
                   ("Abnormal volume", main["AV"]), ("Tone, FinBERT", main["S"]), ("Tone, VADER", main["SV"]),
                   ("Abnormal attention", main["AA"])]:
     a, k = ADF(ser.dropna(), trend="c", method="aic"), KPSS(ser.dropna(), trend="c")
-    rows.append((name, a.stat, a.pvalue, k.stat, k.pvalue))
-    R["unitroot"][name] = {"adf_p": float(a.pvalue), "kpss_p": float(k.pvalue)}
+    b = ADF(ser.dropna(), trend="c", method="bic")
+    rows.append((name, a.lags, a.stat, a.pvalue, b.lags, b.stat, b.pvalue, k.stat, k.pvalue))
+    R["unitroot"][name] = {"adf_p": float(a.pvalue), "adf_lags": int(a.lags), "adf_bic_p": float(b.pvalue),
+                           "adf_bic_lags": int(b.lags), "kpss_p": float(k.pvalue)}
 with open(TAB / "tabA1_unitroot.tex", "w") as f:
-    f.write("\\begin{tabular}{lrrrr}\n\\toprule\n & \\multicolumn{2}{c}{ADF} & \\multicolumn{2}{c}{KPSS} \\\\\n"
-            "\\cmidrule(lr){2-3}\\cmidrule(lr){4-5}\nSeries & stat. & $p$ & stat. & $p$ \\\\\n\\midrule\n")
+    f.write("\\begin{tabular}{lrrrrrrrr}\n\\toprule\n & \\multicolumn{3}{c}{ADF, lags by AIC} & "
+            "\\multicolumn{3}{c}{ADF, lags by BIC} & \\multicolumn{2}{c}{KPSS} \\\\\n"
+            "\\cmidrule(lr){2-4}\\cmidrule(lr){5-7}\\cmidrule(lr){8-9}\n"
+            "Series & lags & stat. & $p$ & lags & stat. & $p$ & stat. & $p$ \\\\\n\\midrule\n")
     for r_ in rows:
-        f.write(f"{r_[0]} & {r_[1]:.2f} & {r_[2]:.3f} & {r_[3]:.3f} & {r_[4]:.3f} \\\\\n")
+        f.write(f"{r_[0]} & {r_[1]} & {r_[2]:.2f} & {r_[3]:.3f} & {r_[4]} & {r_[5]:.2f} & {r_[6]:.3f} & "
+                f"{r_[7]:.3f} & {r_[8]:.3f} \\\\\n")
     f.write("\\bottomrule\n\\end{tabular}\n")
 
 # Figure 3: the 2021 panel
@@ -382,16 +400,14 @@ for t in ["GME"] + MEME + ["BBY"]:
         out[lab] = {"car": car, "t": car / (sig * np.sqrt(len(seg)))}
     R["event"]["cars"][t] = out
 with open(TAB / "tab4_event_study.tex", "w") as f:
-    f.write("\\begin{tabular}{lrrrrrr}\n\\toprule\n & \\multicolumn{2}{c}{$[-10,-1]$} & "
-            "\\multicolumn{2}{c}{Day 0 (28 Jan)} & \\multicolumn{2}{c}{$[+1,+10]$} \\\\\n"
-            "\\cmidrule(lr){2-3}\\cmidrule(lr){4-5}\\cmidrule(lr){6-7}\n"
-            "Stock & CAR (\\%) & $t$ & AR (\\%) & $t$ & CAR (\\%) & $t$ \\\\\n\\midrule\n")
+    f.write("\\begin{tabular}{lrrrr}\n\\toprule\n & CAR $[-10,-1]$ & AR day 0 & CAR $[+1,+10]$ & "
+            "\\shortstack{2019 daily\\\\residual s.d.} \\\\\n\\midrule\n")
     for t in ["GME"] + MEME + ["BBY"]:
         o = R["event"]["cars"][t]
         lab = t + (" (non-meme control)" if t == "BBY" else "")
         z1 = lambda x: f"{round(x, 1) + 0.0:.1f}"     # no "-0.0"
-        f.write(f"{lab} & {z1(o['pre']['car'])} & {z1(o['pre']['t'])} & {z1(o['day0']['car'])} & "
-                f"{z1(o['day0']['t'])} & {z1(o['post']['car'])} & {z1(o['post']['t'])} \\\\\n")
+        f.write(f"{lab} & {z1(o['pre']['car'])} & {z1(o['day0']['car'])} & {z1(o['post']['car'])} & "
+                f"{z1(R['market_model'][t]['sigma'])} \\\\\n")
     f.write("\\bottomrule\n\\end{tabular}\n")
 
 # Reddit around the event, r/GME, calendar days
@@ -410,7 +426,9 @@ def welch(d1, d2, mcol, sdcol, ncol):
 
 
 R["event"]["tone"] = {}
-for d2 in ["2021-01-28", "2021-01-29", "2021-02-02"]:
+R["event"]["missing_share"] = {d.strftime("%d %b"): float(share_day.get(d, 0.0))
+                               for d in pd.date_range("2021-01-25", "2021-02-03")}
+for d2 in ["2021-01-28", "2021-01-29", "2021-02-01", "2021-02-02"]:
     R["event"]["tone"][d2] = {"finbert": welch("2021-01-27", d2, "finbert_tone_mean", "finbert_tone_sd",
                                                "finbert_scored"),
                               "vader": welch("2021-01-27", d2, "vader_mean", "vader_sd", "posts")}
@@ -425,8 +443,9 @@ ax[0].set_xlabel("Sessions relative to 28 January 2021")
 ax[0].set_ylabel("Cumulative abnormal return (%)")
 ax[0].legend(frameon=False, fontsize=6, ncol=3, loc="upper left", bbox_to_anchor=(0.0, 1.18))
 dd = g_d.loc["2021-01-20":"2021-02-12"]
-ax[1].bar(dd.index, dd["posts"], color="0.8", width=0.8)
-shade(ax[1])
+inc = dd.index.isin(gap_days)
+ax[1].bar(dd.index[~inc], dd.loc[~inc, "posts"], color="0.8", width=0.8)
+ax[1].bar(dd.index[inc], dd.loc[inc, "posts"], color="white", edgecolor="0.5", hatch="////", lw=0.5, width=0.8)
 ax[1].set_xlim(pd.Timestamp("2021-01-19"), pd.Timestamp("2021-02-13"))
 ax[1].set_ylabel("r/GME posts per day")
 ax2 = ax[1].twinx()
@@ -502,24 +521,34 @@ def stars(p):
 
 
 # robustness of the key coefficients (appendix table)
-def key_coefs(data, tone="zS", att="zAA"):
+def key_coefs(data, tone="zS", att="zAA", y="AR", vol=True):
     r_ = lambda L: [c.replace("zSx", tone + "x").replace("xzAA", "x" + att).replace("zAA_l1", att + "_l1")
                     .replace("zS_l1", tone + "_l1") for c in L]
     for a_, b_ in [(tone, "zAV"), (tone, att)]:
         if f"{a_}x{b_}_l1" not in data:
             data = data.assign(**{f"{a_}x{b_}_l1": (P[a_] * P[b_]).shift(1).reindex(data.index)})
-    m1_, m3_, m5_ = hac("AR", r_(pred), data), hac("AR", r_(amp), data), hac("RV", r_(volm), data)
+    m1_, m3_ = hac(y, r_(pred), data), hac(y, r_(amp), data)
     get = lambda m, v: [float(m.params[v]), float(m.bse[v]), float(m.pvalues[v])]
-    return {"tone": get(m1_, tone + "_l1"), "att": get(m1_, att + "_l1"),
-            "tone_x_vol": get(m3_, f"{tone}xzAV_l1"), "tone_x_att": get(m3_, f"{tone}x{att}_l1"),
-            "att_vol": get(m5_, att + "_l1"), "n": int(m1_.nobs)}
+    out = {"tone": get(m1_, tone + "_l1"), "att": get(m1_, att + "_l1"),
+           "tone_x_vol": get(m3_, f"{tone}xzAV_l1"), "tone_x_att": get(m3_, f"{tone}x{att}_l1"),
+           "att_vol": None, "n": int(m1_.nobs)}
+    if vol:
+        out["att_vol"] = get(hac("RV", r_(volm), data), att + "_l1")
+    return out
 
 
-R["robust"] = {"base": key_coefs(D), "vader": key_coefs(D, tone="zSV"), "authors": key_coefs(D, att="zAU"),
-               "wins": key_coefs(Dw), "post": key_coefs(D[post]), "ss": key_coefs(D[D.index >= SS_START])}
-rob_lab = [("base", "Baseline (FinBERT, main sample)"), ("vader", "VADER tone"),
+# the two parts of the return: only the open-to-close part starts after every post of session t-1
+R["m1_oc"], R["m1_on"] = store(hac("ARoc", pred, D)), store(hac("ARon", pred, D))
+R["m2_oc"], R["m2_on"] = store(hac("ARoc", pred, D[post])), store(hac("ARon", pred, D[post]))
+R["robust"] = {"base": key_coefs(D), "oc": key_coefs(D, y="ARoc", vol=False),
+               "on": key_coefs(D, y="ARon", vol=False), "vader": key_coefs(D, tone="zSV"),
+               "authors": key_coefs(D, att="zAU"), "wins": key_coefs(Dw), "post": key_coefs(D[post]),
+               "oc_post": key_coefs(D[post], y="ARoc", vol=False), "ss": key_coefs(D[D.index >= SS_START])}
+rob_lab = [("base", "Baseline (FinBERT, main sample)"), ("oc", "Open-to-close return"),
+           ("on", "Overnight return"), ("vader", "VADER tone"),
            ("authors", "Attention: distinct authors"), ("wins", "Winsorised returns (1\\%, 99\\%)"),
-           ("post", "From 8 February 2021"), ("ss", "From 5 April 2021")]
+           ("post", "From 8 February 2021"), ("oc_post", "Open-to-close, from 8 February"),
+           ("ss", "From 5 April 2021")]
 with open(TAB / "tabA2_robustness.tex", "w") as f:
     f.write("\\begin{tabular}{lcccccc}\n\\toprule\n & \\multicolumn{4}{c}{Abnormal return$_t$} & "
             "Volatility$_t$ & \\\\\n\\cmidrule(lr){2-5}\\cmidrule(lr){6-6}\n"
@@ -527,10 +556,10 @@ with open(TAB / "tabA2_robustness.tex", "w") as f:
             "\\shortstack{Tone $\\times$\\\\attention} & \\shortstack{Atten-\\\\tion$_{t-1}$} & $N$ \\\\\n\\midrule\n")
     for k, lb in rob_lab:
         o = R["robust"][k]
-        cells = [f"${o[v][0]:.2f}{stars(o[v][2])}$" for v in ["tone", "att", "tone_x_vol", "tone_x_att", "att_vol"]]
+        ks_ = ["tone", "att", "tone_x_vol", "tone_x_att", "att_vol"]
+        cells = [f"${o[v][0]:.2f}{stars(o[v][2])}$" if o[v] else "" for v in ks_]
         f.write(f"{lb} & " + " & ".join(cells) + f" & {o['n']} \\\\\n")
-        f.write(" & " + " & ".join(f"$({o[v][1]:.2f})$" for v in ["tone", "att", "tone_x_vol", "tone_x_att",
-                                                                    "att_vol"]) + " & \\\\\n")
+        f.write(" & " + " & ".join(f"$({o[v][1]:.2f})$" if o[v] else "" for v in ks_) + " & \\\\\n")
     f.write("\\bottomrule\n\\end{tabular}\n")
 
 
@@ -579,7 +608,8 @@ def granger(y, x, p, data, system=V):
     names_ = [f"{x}_l{k}" for k in range(1, p + 1)]
     w = m.wald_test(" = 0, ".join(names_) + " = 0", scalar=True)
     return {"stat": float(w.statistic), "p": float(w.pvalue), "df": p, "n": int(m.nobs),
-            "sum": float(sum(m.params[n] for n in names_))}
+            "sum": float(sum(m.params[n] for n in names_)),
+            "first": pd.Timestamp(m.model.data.row_labels[0]).strftime("%d %B %Y")}
 
 
 pairs = [("S", "AR"), ("AR", "S"), ("AA", "AR"), ("AR", "AA"), ("AA", "RV"), ("RV", "AA"),
@@ -596,18 +626,41 @@ for x_, y_ in [("SV", "AR"), ("AR", "SV")]:
     R["granger_vader"][f"{x_}->{y_}"] = {"full_bic": granger(y_, x_, P_BIC, D, VV),
                                          "full_5": granger(y_, x_, 5, D, VV),
                                          "post_bic": granger(y_, x_, P_BIC, D[D.index >= POST], VV)}
+# with five lags, no session before mid-February has five complete lags (collection gaps of late
+# January and early February), so the main sample and the sample from 8 February coincide
+R["five_lag_samples_identical"] = all(R["granger"][k]["full_5"]["n"] == R["granger"][k]["post_5"]["n"]
+                                      for k in R["granger"])
+R["five_lag_first"] = R["granger"]["S->AR"]["full_5"]["first"]
+COLS6 = ["full_bic", "post_bic", "full_5"]
+# multiple testing: Holm adjustment within each column of the table (8 null hypotheses each)
+from statsmodels.stats.multitest import multipletests
+R["holm"] = {}
+for col in COLS6:
+    keys_ = [f"{x_}->{y_}" for x_, y_ in pairs]
+    rej, padj, _, _ = multipletests([R["granger"][k][col]["p"] for k in keys_], alpha=0.05, method="holm")
+    R["holm"][col] = {k: {"p_adj": float(pa), "reject": bool(rj)} for k, pa, rj in zip(keys_, padj, rej)}
 with open(TAB / "tab6_granger.tex", "w") as f:
-    f.write("\\begin{tabular}{lcccc}\n\\toprule\n & \\multicolumn{2}{c}{Main sample} & "
-            "\\multicolumn{2}{c}{From 8 February 2021} \\\\\n\\cmidrule(lr){2-3}\\cmidrule(lr){4-5}\n"
-            f"Null hypothesis & {P_BIC} lag{'s' if P_BIC > 1 else ''} (BIC) & 5 lags & {P_BIC} lag{'s' if P_BIC > 1 else ''} (BIC) & 5 lags \\\\\n\\midrule\n")
+    lg_ = f"{P_BIC} lag{'s' if P_BIC > 1 else ''} (BIC)"
+    f.write("\\begin{tabular}{lccc}\n\\toprule\n & Main sample & From 8 February & Both samples \\\\\n"
+            f"Null hypothesis & {lg_} & {lg_} & 5 lags \\\\\n\\midrule\n")
     for x_, y_ in pairs:
-        g = R["granger"][f"{x_}->{y_}"]
-        cell = lambda o: f"{o['p']:.3f}"
-        f.write(f"{lab[x_]} $\\nrightarrow$ {lab[y_]} & {cell(g['full_bic'])} & {cell(g['full_5'])} & "
-                f"{cell(g['post_bic'])} & {cell(g['post_5'])} \\\\\n")
+        k = f"{x_}->{y_}"
+        cell = lambda c: f"{R['granger'][k][c]['p']:.3f}" + ("$^{\\dagger}$" if R["holm"][c][k]["reject"] else "")
+        f.write(f"{lab[x_]} $\\nrightarrow$ {lab[y_]} & " + " & ".join(cell(c) for c in COLS6) + " \\\\\n")
     f.write("\\midrule\nObservations & " + " & ".join(
-        str(R["granger"]["S->AR"][k]["n"]) for k in ["full_bic", "full_5", "post_bic", "post_5"]) + " \\\\\n")
+        str(R["granger"]["S->AR"][c]["n"]) for c in COLS6) + " \\\\\n")
     f.write("\\bottomrule\n\\end{tabular}\n")
+R["n_tests_granger"] = len(COLS6) * len(pairs)
+R["n_raw_reject_granger"] = int(sum(R["granger"][k][c]["p"] < 0.05 for k in R["granger"] for c in COLS6))
+R["n_holm_reject_granger"] = int(sum(v["reject"] for c in R["holm"].values() for v in c.values()))
+R["holm_survivors"] = [f"{k} ({c})" for c, v in R["holm"].items() for k, o in v.items() if o["reject"]]
+# lag-by-lag coefficients behind the five-lag tests of returns and volatility on attention
+X5 = [f"{v}_l{k}" for v in V for k in range(1, 6)] + ["dVIX"]
+R["lags5"] = {}
+for smp, dd_ in [("full", D)]:
+    m = hac("AA", X5, dd_)
+    R["lags5"][smp] = {f"{x_}_l{k}": [float(m.params[f"{x_}_l{k}"]), float(m.pvalues[f"{x_}_l{k}"])]
+                       for x_ in ["AR", "RV"] for k in range(1, 6)}
 
 # =========================================================================== 9. local projections
 H = 10
@@ -620,7 +673,9 @@ def lp(resp, shock, hs, data_index, cumulative=False):
     for h in hs:
         y = cumAR[h] if cumulative else P[resp].shift(-h)
         d = P.assign(_y=y).loc[data_index]
-        X = [shock] + [c for c in CTRL if c != shock]
+        # same-day values of the other four variables are held fixed, so the response measures what
+        # the shock adds to what was known that day (comparable with the Granger tests)
+        X = [shock] + [v for v in V if v != shock] + [c for c in CTRL if c != shock]
         dd = d[["_y"] + X].dropna()
         m = sm.OLS(dd["_y"], sm.add_constant(dd[X])).fit(cov_type="HAC", cov_kwds={"maxlags": h + 1})
         scale = float(main[shock].std())
@@ -629,14 +684,20 @@ def lp(resp, shock, hs, data_index, cumulative=False):
     return out
 
 
-specs = {"S_to_AR": ("S", "AR", range(0, H + 1), False), "AA_to_AR": ("AA", "AR", range(0, H + 1), False),
-         "RV_to_AA": ("AA", "RV", range(0, H + 1), False),
+# every response starts the session after the shock: same-day associations have no direction
+specs = {"S_to_AR": ("S", "AR", range(1, H + 1), False), "AA_to_AR": ("AA", "AR", range(1, H + 1), False),
+         "RV_to_AA": ("AA", "RV", range(1, H + 1), False),
          "AR_to_cumAR_S": ("AR", "S", range(1, H + 1), True), "AR_to_cumAR_AA": ("AR", "AA", range(1, H + 1), True),
          "RV_from_AA": ("RV", "AA", range(1, H + 1), False)}
 R["lp"] = {}
 for k, (resp, shock, hs, cum) in specs.items():
     R["lp"][k] = {"full": lp(resp, shock, hs, main.index, cum),
                   "post": lp(resp, shock, hs, main.index[main.index >= POST], cum)}
+    for smp in ["full", "post"]:
+        o_ = R["lp"][k][smp]
+        R["lp"][k][smp + "_count"] = {"horizons": len(o_), "positive": sum(x["b"] > 0 for x in o_),
+                                      "sig_pos": sum((x["b"] > 0) & (x["p"] < 0.05) for x in o_),
+                                      "sig_neg": sum((x["b"] < 0) & (x["p"] < 0.05) for x in o_)}
 titles = {"S_to_AR": "Tone, after return", "AA_to_AR": "Attention, after return",
           "RV_to_AA": "Attention, after volatility",
           "AR_to_cumAR_S": "Cum. return, after tone",
@@ -652,7 +713,7 @@ for ax_, k in zip(axs.flat, specs):
     hs = [o["h"] for o in f_]
     b = np.array([o["b"] for o in f_]) / div
     se = np.array([o["se"] for o in f_]) / div
-    ax_.fill_between(hs, b - 1.645 * se, b + 1.645 * se, color="0.85", lw=0)
+    ax_.fill_between(hs, b - 1.96 * se, b + 1.96 * se, color="0.85", lw=0)
     ax_.plot(hs, b, color="k", lw=1.0, label="main sample")
     pst = np.array([o["b"] for o in R["lp"][k]["post"]]) / div
     ax_.plot(hs, pst, color="k", lw=0.8, ls="--", label="from 8 Feb")
@@ -661,7 +722,7 @@ for ax_, k in zip(axs.flat, specs):
     ax_.set_ylabel(units[k], fontsize=7)
     ax_.set_xlabel("Sessions after the shock", fontsize=7)
     ax_.tick_params(labelsize=7)
-    ax_.set_xticks([0, 2, 4, 6, 8, 10])
+    ax_.set_xticks([1, 2, 4, 6, 8, 10])
 axs[0, 0].legend(frameon=False, fontsize=6.5)
 fig.tight_layout()
 fig.savefig(FIG / "fig5_local_projections.pdf")
@@ -694,23 +755,25 @@ with open(TAB / "tab7_peers.tex", "w") as f:
 
 # circular-shift permutation of the Reddit block relative to market data (all shifts of 20+ sessions)
 red = ["zS", "zAA"]
-Mi = P.loc[main.index, ["AR", "AR_l1", "zAV_l1", "dVIX_l1"] + red].copy()
-n = len(Mi)
+RI = P.index[P[red].notna().all(axis=1)]      # sessions where the Reddit block is observed
 
 
-def perm_t(shift, data):
-    Q = data.copy()
+def perm_t(shift, rows):
+    # rotate the Reddit block over the sessions where it is observed, then lag it on the session
+    # calendar exactly as in Table 5 (shift 0 reproduces the table)
+    Q = P.copy()
     for c in red:
-        Q[c] = np.roll(data[c].values, shift)
-        Q[c + "_l1"] = Q[c].shift(1)     # lag within the sample rows, as for every shifted series
-    m = hac("AR", pred, Q)
+        Q[c] = np.nan
+        Q.loc[RI, c] = np.roll(P.loc[RI, c].values, shift)
+        Q[c + "_l1"] = Q[c].shift(1)
+    m = hac("AR", pred, Q.loc[rows])
     return {v: float(m.tvalues[v]) for v in ["zS_l1", "zAA_l1"]}
 
 
 R["perm"] = {}
-for nm, data in [("full", Mi), ("post", Mi[Mi.index >= POST])]:
-    obs_t = perm_t(0, data)
-    draws = [perm_t(s_, data) for s_ in range(20, len(data) - 19)]
+for nm, rows in [("full", main.index), ("post", main.index[main.index >= POST])]:
+    obs_t = perm_t(0, rows)
+    draws = [perm_t(s_, rows) for s_ in range(20, len(RI) - 19)]
     R["perm"][nm] = {v: {"t_obs": obs_t[v], "p": float(np.mean([abs(d_[v]) >= abs(obs_t[v]) for d_ in draws])),
                          "n_shifts": len(draws)} for v in obs_t}
 
@@ -740,7 +803,11 @@ def wtc(x, y, idx_, ax):
     ax.set_ylim(np.log2(2), np.log2(64))
     ax.invert_yaxis()
     ticks = [i for i, dd_ in enumerate(idx_) if i == 0 or idx_[i - 1].month != dd_.month]
-    ticks = [i for j, i in enumerate(ticks) if j == len(ticks) - 1 or ticks[j + 1] - i >= 8]   # no crowding
+    keep = []                                                    # drop month labels that would overlap
+    for i in ticks:
+        if not keep or i - keep[-1] >= 12:
+            keep.append(i)
+    ticks = keep
     ax.set_xticks(ticks)
     ax.set_xticklabels([idx_[i].strftime("%b") for i in ticks])
     ax.set_ylabel("Period (sessions)")
@@ -781,6 +848,7 @@ json.dump(R, open(HERE / "results.json", "w"), indent=1, default=str)
 import re as _re
 for f_ in TAB.glob("tab*.tex"):
     s_ = f_.read_text()
+    s_ = _re.sub(r"\$-(0\.0+)(?=[\$\^])", r"$\1", s_)           # no "-0.00"
     f_.write_text(_re.sub(r"(?<=[&\s])-(?=\d)", "$-$", s_))
 
 # =========================================================================== LaTeX macros for every number in the text
@@ -807,9 +875,11 @@ VC = {"zS_l1": "ToneL", "zSV_l1": "ToneL", "zAA_l1": "AttL", "zAU_l1": "AttL", "
       "zS": "Tone", "zSV": "Tone", "zAA": "Att", "zAV": "Vol", "zSxzAV": "ToneVol", "zSVxzAV": "ToneVol",
       "zSxzAA": "ToneAtt", "zSVxzAA": "ToneAtt", "AR_l1": "RetL", "RV_l1": "RvL", "RV5_l1": "RvFiveL",
       "dVIX_l1": "VixL", "dVIX": "Vix", "const": "Const", "y_l1": "OwnL", "v_l1": "OwnVolL"}
+PCX = {"AR": "Ret", "RV": "Vol"}
 MC = {"m1": "One", "m2": "Two", "m3": "Three", "m4": "Four", "m5": "Five", "m6": "Six", "m1_vader": "OneV",
       "m2_vader": "TwoV", "m3_vader": "ThreeV", "m4_vader": "FourV", "m5_vader": "FiveV", "m1_authors": "OneAu",
-      "m5_authors": "FiveAu", "m1_wins": "OneW", "m3_wins": "ThreeW", "m4_wins": "FourW"}
+      "m5_authors": "FiveAu", "m1_wins": "OneW", "m3_wins": "ThreeW", "m4_wins": "FourW",
+      "m1_oc": "OneOc", "m1_on": "OneOn", "m2_oc": "TwoOc", "m2_on": "TwoOn"}
 for k, code in MC.items():
     put(f"R{code}", f"{R[k]['r2']:.3f}")
     put(f"N{code}", str(R[k]["n"]))
@@ -818,9 +888,28 @@ for k, code in MC.items():
         put(f"p{code}{VC[v]}", fp(p))
 for k, o in R["robust"].items():
     for v in ["tone", "att", "tone_x_vol", "tone_x_att", "att_vol"]:
-        nm = "Rob" + k.capitalize() + "".join(w.capitalize() for w in v.split("_"))
+        if o[v] is None:
+            continue
+        nm = "Rob" + "".join(w.capitalize() for w in k.split("_")) + "".join(w.capitalize() for w in v.split("_"))
         put("b" + nm, fx(o[v][0]))
         put("p" + nm, fp(o[v][2]))
+b_, se_ = R["m1"]["coef"]["zS_l1"][:2]
+put("ToneCILo", fx(b_ - 1.96 * se_)); put("ToneCIHi", fx(b_ + 1.96 * se_))
+put("LagAIC", str(R["lag_aic"]))
+put("NTestsGranger", str(R["n_tests_granger"])); put("NRawRejects", str(R["n_raw_reject_granger"]))
+put("NHolmRejects", str(R["n_holm_reject_granger"]))
+put("ExpectedFalse", fx(0.05 * R["n_tests_granger"], 1))
+put("FiveLagFirst", R["five_lag_first"])
+for smp in ["full"]:
+    for kk, (b, p) in R["lags5"][smp].items():
+        x_, lag_ = kk.split("_l")
+        nm = f"Lag{PCX[x_]}{WORDS[int(lag_)]}"
+        put("b" + nm, fx(b, 3)); put("p" + nm, fp(p))
+VN = {"S": "Tone", "AR": "Ret", "AA": "Att", "RV": "Vol", "AV": "Volu"}
+for col, cn in [("full_bic", "Full"), ("post_bic", "Post"), ("full_5", "Five")]:
+    for k, o in R["holm"][col].items():
+        x_, y_ = k.split("->")
+        put(f"Holm{cn}{VN[x_]}{VN[y_]}", fp(o["p_adj"]))
 PC = {"S": "Tone", "AR": "Ret", "AA": "Att", "RV": "Vol", "AV": "Volu", "SV": "Tone"}
 for vad, key, g in [(False, k, v) for k, v in R["granger"].items()] + \
                    [(True, k, v) for k, v in R["granger_vader"].items()]:
@@ -841,6 +930,11 @@ for k, code in LPC.items():
             nm = f"Lp{code}{smp.capitalize()}{WORDS[o['h']]}"
             put("b" + nm, fx(o["b"] / div))
             put("p" + nm, fp(o["p"]))
+        cnt_ = R["lp"][k][smp + "_count"]
+        put(f"Lp{code}{smp.capitalize()}NPos", str(cnt_["positive"]))
+        put(f"Lp{code}{smp.capitalize()}NSigPos", str(cnt_["sig_pos"]))
+        put(f"Lp{code}{smp.capitalize()}NSigNeg", str(cnt_["sig_neg"]))
+        put(f"Lp{code}{smp.capitalize()}NH", str(cnt_["horizons"]))
 for t, o in R["peers"].items():
     for smp in ["full", "post"]:
         for v in ["zS_l1", "zAA_l1"]:
@@ -869,7 +963,11 @@ for d_, v in R["event"]["posts"].items():
 for d_, v in R["event"]["returns"].items():
     dd_, mm_ = d_.split()
     put(f"Ret{mm_}{DAYW[int(dd_)]}", fx(v, 1))
-for d2, nm in [("2021-01-28", "TwentyEight"), ("2021-01-29", "TwentyNine"), ("2021-02-02", "FebTwo")]:
+for d_, v in R["event"]["missing_share"].items():
+    dd_, mm_ = d_.split()
+    put(f"Miss{mm_}{DAYW[int(dd_)]}", fx(100 * v, 0))
+for d2, nm in [("2021-01-28", "TwentyEight"), ("2021-01-29", "TwentyNine"), ("2021-02-01", "FebOne"),
+               ("2021-02-02", "FebTwo")]:
     for meas_, mc in [("finbert", "F"), ("vader", "V")]:
         o = R["event"]["tone"][d2][meas_]
         put(f"EvTone{mc}{nm}Diff", fx(o["diff"], 3))
@@ -885,7 +983,8 @@ put("RepCond", f"${rp['cond'] / 10 ** e_:.1f}\\times10^{{{e_}}}$")
 put("RepCorr", fx(rp["corr_close_sent"], 3)); put("RepCorrObs", fx(rp["corr_close_sent_observed"], 2))
 put("RepImputed", str(rp["n_imputed"])); put("RepImputedShare", f"{100 * rp['share_imputed']:.0f}")
 put("RepFirstValue", f"{rp['first_value']:.3f}"); put("RepFirstPosts", str(rp["first_posts"]))
-put("RepSentCoef", fx(rp["coef"]["Sentiment"], 1)); put("RepVixP", f"{rp['p']['VIX']:.2f}")
+put("RepSentCoef", fx(rp["coef"]["Sentiment"], 1)); put("RepVixP", f"{rp['p']['VIX']:.3f}")
+put("RepVixCoef", fx(rp["coef"]["VIX"], 3))
 put("RepVolCoef", f"${rp['coef']['Volume'] * 1e8:.1f}\\times10^{{-8}}$")
 put("RepAdfP", f"{rp['adf_p_logclose']:.2f}")
 put("RepSentMean", f"{rp['sent_mean']:.3f}"); put("RepSentMedian", f"{rp['sent_median']:.3f}")
@@ -924,8 +1023,15 @@ put("PeerTotal", str(R["peers_sig5"]["n"]))
 NUMW = ["no coefficient is", "only one is", "two are", "three are", "four are"]
 put("PeerSigFive", NUMW[R["peers_sig5"]["sig"]] if R["peers_sig5"]["sig"] < 5 else f"{R['peers_sig5']['sig']} are")
 put("GapDays", str(len(gap_days)))
-put("GapRatio", fx(100 * GAP_RATIO, 0))
-put("GapRatioNext", fx(100 * R["gap_ratio_next_lowest"], 0))
+put("GapShare", fx(100 * GAP_SHARE, 0))
+put("GapFullDays", str(R["gap_full_days"]))
+put("GapEvents", str(R["gap_events"]))
+put("GapMinLen", fx(R["gap_min_length"], 2))
+put("GapMinHours", fx(24 * 0.125, 0))
+put("IdsPerDay", fx(audit["intraday_gaps"]["ids_per_day_median"] / 1e6, 2))
+pl_ = [f"{pd.Timestamp(d).day} {pd.Timestamp(d).strftime('%B')}" for d in R["gap_partial_days"]]
+put("GapPartialList", ", ".join(pl_[:-1]) + " and " + pl_[-1])
+put("DvDupShare", fx(100 * audit["r_gme"]["exact_duplicate_rows"] / audit["r_gme"]["rows_raw"], 1))
 put("JanThinMax", str(R["misc"]["rgme_max_posts_before_22jan"]))
 put("GmePeak", fx(R["misc"]["gme_peak_close"], 2)); put("GmePeakPre", fx(4 * R["misc"]["gme_peak_close"], 2))
 put("GmePeakDay", R["misc"]["gme_peak_day"])
@@ -954,6 +1060,10 @@ put("BetaGme", fx(mm["GME"]["beta"], 2)); put("SigmaGme", fx(mm["GME"]["sigma"],
 for k, v in R["unitroot"].items():
     pass
 put("AdfLogPriceP", f"{R['unitroot']['GME log price, 2020--2021']['adf_p']:.2f}")
+uf_ = R["unitroot"]["Tone, FinBERT"]
+put("AdfFinAicP", f"{uf_['adf_p']:.2f}"); put("AdfFinAicLags", str(uf_["adf_lags"]))
+put("AdfFinBicP", fp(uf_["adf_bic_p"]))
+put("AdfMaxBicP", fp(max(v["adf_bic_p"] for k, v in R["unitroot"].items() if not k.startswith("GME"))))
 with open(TAB / "numbers.tex", "w", encoding="utf-8") as f:
     f.write("% generated by revised_analysis.py from results.json -- do not edit\n")
     for k, v in NUMS.items():
