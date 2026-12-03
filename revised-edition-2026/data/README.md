@@ -26,6 +26,12 @@ given in the audit file. The source gives dates but no times.
 | `finbert_pos_share`, `finbert_neg_share` | share of titles whose most likely FinBERT label is positive / negative |
 | `finbert_scored` | number of titles scored by FinBERT |
 
+`wikipedia_pageviews_2019_2024.csv` — daily views of the English Wikipedia pages of the ten
+stocks of the pre-registered extension (columns `date`, `ticker`, `page`, `views`; all
+access methods, user agents only), downloaded by
+[`../get_wikipedia_views.py`](../get_wikipedia_views.py) from the Wikimedia REST API. The
+Wikimedia pageview data are released under CC0.
+
 `reddit_daily_2021_audit.json` — data-quality counts: rows, exact duplicates and posts used
 per forum, title-level comparison of the two tone measures, how the r/GME file of the
 2023 Temple University release (used in 2024) relates to the 2022 release, and the

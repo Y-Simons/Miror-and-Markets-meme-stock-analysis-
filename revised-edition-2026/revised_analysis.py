@@ -830,6 +830,173 @@ fig.colorbar(cf, ax=ax, pad=0.02, shrink=0.8).set_label("Coherence")
 fig.savefig(FIG / "fig6_wavelet.pdf")
 plt.close(fig)
 
+# =========================================================================== 12. extension: seeking conclusive answers
+# Implements analysis_plan_extension.md (committed before these computations were run).
+from scipy.stats import norm
+
+EQ = 0.10                                          # equivalence bound on standardised coefficients
+R["ext"] = {"eq_bound": EQ}
+
+
+def equiv(bs, ses):
+    """Two one-sided tests of |beta_std| < EQ, plus 90% and 95% intervals."""
+    p_tost = float(max(norm.sf((bs + EQ) / ses), norm.cdf((bs - EQ) / ses)))
+    lo, hi = bs - 1.645 * ses, bs + 1.645 * ses
+    return {"b_std": float(bs), "se_std": float(ses), "ci90": [float(lo), float(hi)],
+            "ci95": [float(bs - 1.96 * ses), float(bs + 1.96 * ses)], "p_tost": p_tost,
+            "equivalent": bool(lo > -EQ and hi < EQ)}
+
+
+# A1: tone(t-1) -> next-day abnormal return (Table 5, column 1), standardised by sd of AR in the sample
+sdAR = float(main["AR"].std())
+R["ext"]["A1"] = equiv(R["m1"]["coef"]["zS_l1"][0] / sdAR, R["m1"]["coef"]["zS_l1"][1] / sdAR)
+R["ext"]["A1_vader"] = equiv(R["m1_vader"]["coef"]["zSV_l1"][0] / sdAR, R["m1_vader"]["coef"]["zSV_l1"][1] / sdAR)
+sdOC = float(D["ARoc"].std())
+R["ext"]["A1_oc"] = equiv(R["m1_oc"]["coef"]["zS_l1"][0] / sdOC, R["m1_oc"]["coef"]["zS_l1"][1] / sdOC)
+R["ext"]["sd_AR"], R["ext"]["sd_ARoc"] = sdAR, sdOC
+
+# =========================================================================== panel data (part B)
+PMEME, PCTRL = ["GME", "AMC", "BB", "NOK", "KOSS"], ["BBY", "CNK", "OTEX", "ERIC", "SONO"]
+PCACHE = HERE / "market_panel_cache.csv"            # Yahoo Finance, not redistributed
+if not PCACHE.exists():
+    import yfinance as yf
+    tk = PMEME + PCTRL + ["SPY"]
+    raw = yf.download(tk, start="2019-01-01", end="2025-01-01", auto_adjust=True, progress=False,
+                      group_by="ticker", threads=False)
+    frames = []
+    for t in tk:
+        d_ = raw[t][["Open", "High", "Low", "Close", "Volume"]].copy()
+        d_.columns = [f"{t}_{c}" for c in d_.columns]
+        frames.append(d_)
+    pp_ = pd.concat(frames, axis=1)
+    pp_.index = pd.to_datetime(pp_.index).tz_localize(None)
+    pp_.index.name = "date"
+    pp_.dropna(subset=["SPY_Close"]).to_csv(PCACHE, float_format="%.6f")
+pxp = pd.read_csv(PCACHE, parse_dates=["date"], index_col="date")
+tdp = pxp.index
+ndp = pd.Series((tdp[1:] - tdp[:-1]).days, index=tdp[1:])
+
+# A2: minimum detectable effect of an out-of-sample test of H3 on the 2022 sessions with Reddit data
+n_oos = int(((tdp >= "2022-01-03") & (tdp <= "2022-02-14")).sum())
+se_in, n_in = R["m3"]["coef"]["zSxzAV_l1"][1], R["m3"]["n"]
+se_oos = se_in * np.sqrt(n_in / n_oos)
+R["ext"]["A2"] = {"n_oos": n_oos, "n_in": n_in, "se_in": float(se_in), "se_oos": float(se_oos),
+                  "mde": float(2.49 * se_oos), "estimate": R["m3"]["coef"]["zSxzAV_l1"][0],
+                  "run": bool(2.49 * se_oos <= R["m3"]["coef"]["zSxzAV_l1"][0])}
+
+wv = pd.read_csv(HERE / "data" / "wikipedia_pageviews_2019_2024.csv", parse_dates=["date"])
+spy_r = 100 * np.log(pxp["SPY_Close"]).diff()
+spy_oc = 100 * np.log(pxp["SPY_Close"] / pxp["SPY_Open"])
+e19 = (tdp >= "2019-01-03") & (tdp <= "2019-12-31")
+panel = []
+for t in PMEME + PCTRL:
+    c, o = pxp[f"{t}_Close"], pxp[f"{t}_Open"]
+    r_, roc_ = 100 * np.log(c).diff(), 100 * np.log(c / o)
+    mA = sm.OLS(r_[e19], sm.add_constant(spy_r[e19]), missing="drop").fit()
+    mB = sm.OLS(roc_[e19], sm.add_constant(spy_oc[e19]), missing="drop").fit()
+    q = pd.DataFrame(index=tdp)
+    q["AR"] = r_ - mA.params.iloc[0] - mA.params.iloc[1] * spy_r
+    q["ARoc"] = roc_ - mB.params.iloc[0] - mB.params.iloc[1] * spy_oc
+    q["RV"] = 100 * np.sqrt(np.log(pxp[f"{t}_High"] / pxp[f"{t}_Low"]) ** 2 / (4 * np.log(2)))
+    lv_ = np.log(pxp[f"{t}_Volume"].replace(0, np.nan))
+    q["AV"] = lv_ - lv_.shift(1).rolling(20, min_periods=10).mean()
+    w_ = wv[wv["ticker"] == t].copy()
+    w_ = w_[w_["date"] <= tdp[-1]]
+    w_["session"] = tdp[tdp.searchsorted(w_["date"])]
+    vs = w_.groupby("session")["views"].sum().reindex(tdp)
+    lw = np.log1p(vs / ndp.reindex(tdp))
+    q["WA"] = lw - lw.shift(1).rolling(20, min_periods=10).mean()
+    q["absAR"] = q["AR"].abs()
+    q = q.loc["2020-01-02":"2024-12-31"].copy()
+    # standardise within stock over 2020-2024, then build leads and lags on the session calendar
+    for col in ["AR", "ARoc", "RV", "AV", "WA", "absAR"]:
+        q[col] = (q[col] - q[col].mean()) / q[col].std()
+    q["WA_f1"], q["RV_f1"], q["ARoc_f1"], q["AR_f1"] = (q[c_].shift(-1) for c_ in ["WA", "RV", "ARoc", "AR"])
+    q["WA_l1"] = q["WA"].shift(1)
+    q["RV5"] = q["RV"].rolling(5).mean()
+    car_ = sum(q["AR"].shift(-k) for k in range(2, 11))
+    q["CAR2_10"] = (car_ - car_.mean()) / car_.std()
+    q["ticker"], q["meme"] = t, float(t in PMEME)
+    q["WAxMeme"] = q["WA"] * q["meme"]
+    q["tnum"] = np.arange(len(q))
+    panel.append(q)
+PN = pd.concat(panel)
+R["ext"]["panel"] = {"n_stocks": len(PMEME + PCTRL),
+                     "first": f"{PN.index.min().day} {PN.index.min().strftime('%B %Y')}",
+                     "last": f"{PN.index.max().day} {PN.index.max().strftime('%B %Y')}",
+                     "n_sessions": int(PN["tnum"].max() + 1),
+                     "corr_WA_RV": float(PN[["WA", "RV"]].corr().iloc[0, 1])}
+
+
+def dk(y, X, data, bw):
+    """Stock fixed effects, Driscoll-Kraay standard errors (Bartlett kernel, bandwidth bw)."""
+    d_ = data[[y] + X + ["ticker", "tnum"]].dropna().sort_values("tnum")
+    fe = pd.get_dummies(d_["ticker"], dtype=float)
+    m = sm.OLS(d_[y], pd.concat([d_[X], fe], axis=1)).fit(
+        cov_type="hac-groupsum", cov_kwds={"time": d_["tnum"].values, "maxlags": bw})
+    return m
+
+
+BSPEC = {"B1": ("WA_f1", ["absAR", "WA", "WA_l1"], "absAR", 5),
+         "B2": ("RV_f1", ["WA", "RV", "RV5", "absAR", "AV"], "WA", 5),
+         "B3": ("ARoc_f1", ["WA", "AR", "AV"], "WA", 5),
+         "B4": ("CAR2_10", ["WA", "AR", "AV"], "WA", 10),
+         "B5": ("RV_f1", ["WAxMeme", "WA", "RV", "RV5", "absAR", "AV"], "WAxMeme", 5),
+         "B6": ("ARoc_f1", ["WAxMeme", "WA", "AR", "AV"], "WAxMeme", 5)}
+
+
+def run_b(data, keys=tuple(BSPEC)):
+    out = {}
+    for k in keys:
+        y, X, v, bw = BSPEC[k]
+        m = dk(y, X, data, bw)
+        out[k] = {"b": float(m.params[v]), "se": float(m.bse[v]), "p": float(m.pvalues[v]), "n": int(m.nobs)}
+        out[k].update({kk: vv for kk, vv in equiv(m.params[v], m.bse[v]).items() if kk not in ("b_std", "se_std")})
+    return out
+
+
+RB = run_b(PN)
+rej_, padj_, _, _ = multipletests([RB[k]["p"] for k in BSPEC], alpha=0.05, method="holm")
+for k, pa, rj in zip(BSPEC, padj_, rej_):
+    RB[k]["p_holm"], RB[k]["effect"] = float(pa), bool(rj)
+    RB[k]["verdict"] = "effect" if rj else ("conclusive null" if RB[k]["equivalent"] else "inconclusive")
+R["ext"]["B"] = RB
+# robustness (reported, not used for conclusions)
+R["ext"]["robust"] = {
+    "R1_2022_2024": run_b(PN[PN.index >= "2022-01-01"]),
+    "R2_no_GME": run_b(PN[PN["ticker"] != "GME"]),
+    "R3_close_to_close": {"b": None},
+    "R4_meme": run_b(PN[PN["meme"] == 1], ("B1", "B2", "B3", "B4")),
+    "R4_controls": run_b(PN[PN["meme"] == 0], ("B1", "B2", "B3", "B4")),
+}
+m_ = dk("AR_f1", ["WA", "AR", "AV"], PN, 5)
+R["ext"]["robust"]["R3_close_to_close"] = {"b": float(m_.params["WA"]), "se": float(m_.bse["WA"]),
+                                           "p": float(m_.pvalues["WA"]), "n": int(m_.nobs)}
+
+BLAB = {"B1": "Price moves $\\to$ attention",
+        "B2": "Attention $\\to$ volatility",
+        "B3": "Attention $\\to$ open-to-close return",
+        "B4": "Attention $\\to$ later returns",
+        "B5": "Meme $\\times$ attention $\\to$ volatility",
+        "B6": "Meme $\\times$ attention $\\to$ return"}
+with open(TAB / "tabX1_panel.tex", "w") as f:
+    f.write("\\begin{tabular}{@{}lrrrcl@{}}\n\\toprule\nTest & $\\beta_{std}$ & $p$ & Holm $p$ & "
+            "90\\% CI & Verdict \\\\\n\\midrule\n")
+    for k in BSPEC:
+        o = RB[k]
+        f.write(f"{k}. {BLAB[k]} & {o['b']:.3f} & {o['p']:.3f} & {o['p_holm']:.3f} & "
+                f"$[{o['ci90'][0]:.3f}, {o['ci90'][1]:.3f}]$ & {o['verdict']} \\\\\n")
+    f.write("\\bottomrule\n\\end{tabular}\n")
+with open(TAB / "tabX2_panel_robust.tex", "w") as f:
+    f.write("\\begin{tabular}{lrrrrr}\n\\toprule\n & Main & 2022--2024 & Without GME & Meme only & Controls only \\\\\n"
+            "\\midrule\n")
+    for k in ["B1", "B2", "B3", "B4"]:
+        cells = [RB[k], R["ext"]["robust"]["R1_2022_2024"][k], R["ext"]["robust"]["R2_no_GME"][k],
+                 R["ext"]["robust"]["R4_meme"][k], R["ext"]["robust"]["R4_controls"][k]]
+        f.write(f"{k} & " + " & ".join(f"${o['b']:.3f}{stars(o['p'])}$" for o in cells) + " \\\\\n")
+        f.write(" & " + " & ".join(f"$({o['se']:.3f})$" for o in cells) + " \\\\\n")
+    f.write("\\bottomrule\n\\end{tabular}\n")
+
 # =========================================================================== correlations quoted in the text
 R["corr"] = {"S_AR": float(main["S"].corr(main["AR"])), "SV_AR": float(main["SV"].corr(main["AR"])),
              "AA_RV": float(main["AA"].corr(main["RV"])), "AA_AV": float(main["AA"].corr(main["AV"])),
@@ -1064,6 +1231,32 @@ uf_ = R["unitroot"]["Tone, FinBERT"]
 put("AdfFinAicP", f"{uf_['adf_p']:.2f}"); put("AdfFinAicLags", str(uf_["adf_lags"]))
 put("AdfFinBicP", fp(uf_["adf_bic_p"]))
 put("AdfMaxBicP", fp(max(v["adf_bic_p"] for k, v in R["unitroot"].items() if not k.startswith("GME"))))
+# extension macros
+X_ = R["ext"]
+put("EqBound", fx(EQ, 2))
+for k, nm in [("A1", "XAone"), ("A1_vader", "XAoneV"), ("A1_oc", "XAoneOc")]:
+    o = X_[k]
+    put(nm + "B", fx(o["b_std"], 3)); put(nm + "Lo", fx(o["ci90"][0], 3)); put(nm + "Hi", fx(o["ci90"][1], 3))
+    put(nm + "P", fp(o["p_tost"])); put(nm + "Eq", "yes" if o["equivalent"] else "no")
+put("XSdAR", fx(X_["sd_AR"], 2))
+a2_ = X_["A2"]
+put("XNoos", str(a2_["n_oos"])); put("XSeOos", fx(a2_["se_oos"], 2)); put("XMde", fx(a2_["mde"], 2))
+put("XNin", str(a2_["n_in"]))
+pn_ = X_["panel"]
+put("XPanelFirst", pn_["first"]); put("XPanelLast", pn_["last"]); put("XPanelSessions", fx(pn_["n_sessions"], 0))
+put("XPanelStocks", str(pn_["n_stocks"]))
+BW = {"B1": "Bone", "B2": "Btwo", "B3": "Bthree", "B4": "Bfour", "B5": "Bfive", "B6": "Bsix"}
+for k, nm in BW.items():
+    o = X_["B"][k]
+    put("X" + nm + "B", fx(o["b"], 3)); put("X" + nm + "P", fp(o["p"])); put("X" + nm + "Holm", fp(o["p_holm"]))
+    put("X" + nm + "Lo", fx(o["ci90"][0], 3)); put("X" + nm + "Hi", fx(o["ci90"][1], 3))
+    put("X" + nm + "N", fx(o["n"], 0)); put("X" + nm + "Verdict", o["verdict"])
+    for rk, rn in [("R1_2022_2024", "Late"), ("R2_no_GME", "NoGme"), ("R4_meme", "Meme"), ("R4_controls", "Ctrl")]:
+        if k in X_["robust"][rk]:
+            oo = X_["robust"][rk][k]
+            put("X" + nm + rn + "B", fx(oo["b"], 3)); put("X" + nm + rn + "P", fp(oo["p"]))
+r3_ = X_["robust"]["R3_close_to_close"]
+put("XRthreeB", fx(r3_["b"], 3)); put("XRthreeP", fp(r3_["p"]))
 with open(TAB / "numbers.tex", "w", encoding="utf-8") as f:
     f.write("% generated by revised_analysis.py from results.json -- do not edit\n")
     for k, v in NUMS.items():

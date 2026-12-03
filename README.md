@@ -122,6 +122,13 @@ testing.
   testing, local projections, direct tests of the amplification hypothesis
   (interactions), placebo regressions on other stocks, and permutation tests.
 - **Corrections to the first version**, listed in the document.
+- **A pre-registered extension**
+  ([`analysis_plan_extension.md`](revised-edition-2026/analysis_plan_extension.md),
+  committed before any computation) seeks conclusive answers in two ways:
+  - equivalence tests, with an effect bound of ±0.10 standardised fixed in advance;
+  - a panel of the five meme stocks and five matched non-meme peers over 2020–2024,
+    with daily Wikipedia page views (CC0, published in `data/`) as the attention
+    measure.
 
 **Main findings (second version):**
 
@@ -143,6 +150,16 @@ testing.
   It weakens after the squeeze and disappears from April 2021, and the tone ×
   attention interaction has the opposite sign.
 - **Multiple testing.** Of 24 Granger tests, only 2 survive a Holm correction.
+- **Pre-registered extension:**
+  - **Conclusive nulls.** In the ten-stock panel, abnormal Wikipedia attention does
+    not predict next-day volatility or the next day's intraday return beyond a
+    negligible effect: both 90% intervals lie within ±0.10 standard deviations.
+  - **Still inconclusive.**
+    - GameStop's tone → return null is too imprecise to count as an equivalence.
+    - The tone × volume result cannot be tested out of sample with public data,
+      because the Reddit data end in February 2022.
+    - The panel tests of price → attention, reversal and meme-versus-peer
+      differences are not conclusive after correction.
 
 Only daily aggregates of the Reddit data are published
 ([`revised-edition-2026/data/`](revised-edition-2026/data/)). The post-level files

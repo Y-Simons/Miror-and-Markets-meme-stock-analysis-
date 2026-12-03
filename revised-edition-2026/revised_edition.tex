@@ -86,7 +86,10 @@ a short, reverting reaction, not a self-reinforcing one. Attention was followed
 by lower intraday returns only when the last days of January 2021 are included,
 and its link with later volatility depends on the specification. The interaction between tone and abnormal volume
 predicted by the amplification hypothesis is positive in the main sample but
-fades after the squeeze. Overall, the data give no robust evidence of a reflexive
+fades after the squeeze. In a pre-registered panel of meme stocks and matched
+peers, abnormal Wikipedia attention conclusively fails to predict next-day
+volatility or intraday returns beyond negligible effects. Overall, the data give no
+robust evidence of a reflexive
 loop between GameStop's price and what its retail investors wrote.
 
 \medskip\noindent
@@ -128,7 +131,10 @@ with local projections; permutation tests guard against spurious predictability.
 (vii) The amplification hypothesis is tested directly with interaction terms.
 (viii) The overnight and open-to-close parts of returns are tested separately,
 because posts written after the close fall inside the next close-to-close return.
-(ix) Errors of the first revised edition are corrected (see below).
+(ix) Errors of the first revised edition are corrected (see below). (x) A
+pre-registered extension seeks conclusive answers with equivalence tests and a
+panel of meme stocks and matched peers, using Wikipedia attention
+(Section~\ref{sec:extension}).
 \vspace{4pt}
 \end{minipage}}
 
@@ -512,7 +518,7 @@ by the BIC (\LagBIC; the AIC would choose \LagAIC) and, as a check, set to five
 sessions. With five lags, the collection gaps of late January and early February
 leave no session with five complete lags before \FiveLagFirst, so the main sample
 and the sample from 8 February coincide. Because many tests are run, I also apply
-a Holm correction (a step-down Bonferroni procedure) within each column of the
+a Holm correction \citep{holm1979} within each column of the
 table. Local projections \citep{jorda2005} then trace the response of each variable
 over the ten sessions after a one-standard-deviation change in another, starting
 the next session, since same-day associations have no direction. They use the same
@@ -817,6 +823,75 @@ anti-phase).}
 \label{fig:wtc}
 \end{figure}
 
+\section{Seeking conclusive answers}\label{sec:extension}
+
+The results above leave two answers open: tone does not predict returns, but the
+interval is wide; and the tone $\times$ volume interaction is positive but fragile.
+I tried to settle them with more statistical power or with equivalence tests,
+following an analysis plan written and committed in the repository before any of
+these computations (\texttt{analysis\_plan\_extension.md}). All planned results are
+reported, and there was no deviation from the plan. Every effect is a standardised
+coefficient $\beta_{std}$. It counts as an \emph{effect} if it is significant at 5\%
+after a Holm correction \citep{holm1979}, as a \emph{conclusive null} if its 90\%
+confidence interval lies within $\pm$\EqBound{} (two one-sided tests at 5\%), and as
+\emph{inconclusive} otherwise. A predictor with $\beta_{std}=0.10$ explains about 1\%
+of the variance of the outcome; below that, it does not explain price movements in
+any useful sense.
+
+\paragraph{Tone and GameStop's returns.} Standardised, the tone coefficient of
+Table~\ref{tab:reg} (column~1) is \XAoneB, with a 90\% interval from \XAoneLo{} to
+\XAoneHi: it does not exclude effects larger than the bound (equivalence test
+\XAoneP). The same holds with VADER (\XAoneVLo{} to \XAoneVHi) and for the
+open-to-close return (\XAoneOcLo{} to \XAoneOcHi). With about two hundred sessions,
+the GameStop data are too short to turn this absence of evidence into evidence of
+absence. This test was not blind: the estimate was known when the bound was set,
+although the bound follows from the principle above rather than from the estimate.
+
+\paragraph{H3 out of sample.} The public Reddit data end in February 2022, leaving
+\XNoos{} sessions outside the sample. A test on them would detect, with 80\% power,
+only interactions larger than \XMde, about three times the in-sample estimate
+(\bThreeToneVolL). As planned, the test was therefore not run: the tone $\times$
+volume result cannot be confirmed with public data.
+
+\paragraph{A panel with Wikipedia attention.} To gain power, I use a measure of
+attention that exists for every stock: the daily views of its English Wikipedia
+page, released by Wikimedia under CC0. Each meme stock is paired with a non-meme
+company of the same industry (GameStop with Best Buy, AMC with Cinemark, BlackBerry
+with OpenText, Nokia with Ericsson, Koss with Sonos), from \XPanelFirst{} to
+\XPanelLast{} (\XPanelSessions{} sessions, \XPanelStocks{} stocks; Bed Bath \&
+Beyond was excluded before estimation because its prices are no longer available).
+Abnormal attention $WA$ is defined as for Reddit, all variables are standardised
+within each stock, and the regressions include stock fixed effects with
+Driscoll--Kraay standard errors \citep{driscoll1998}. The views of a session's days
+end before the next open, so the outcomes --- the next day's open-to-close return
+and range volatility, and later returns --- come strictly after them.
+
+\begin{table}[!tb]
+\centering
+\caption{Pre-specified panel tests, ten stocks, 2020--2024}
+\label{tab:panel}
+\begin{footnotesize}
+\input{tab/tabX1_panel.tex}
+\end{footnotesize}
+\par\smallskip\parbox{0.95\textwidth}{\footnotesize $\beta_{std}$: standardised
+coefficient. Stock fixed effects, Driscoll--Kraay standard errors (bandwidth 5
+sessions; 10 for B4). Holm correction over B1--B6. Verdicts follow the plan: effect
+if Holm $p<0.05$; conclusive null if the 90\% interval lies within
+$\pm$\EqBound; inconclusive otherwise. Controls as in the plan.}
+\end{table}
+
+Table~\ref{tab:panel} reports the six planned tests. Two answers become conclusive,
+and both are nulls. Abnormal Wikipedia attention does not predict the next day's
+range volatility ($\beta_{std}=$ \XBtwoB, 90\% interval \XBtwoLo{} to \XBtwoHi) or
+the next day's open-to-close abnormal return (\XBthreeB, \XBthreeLo{} to
+\XBthreeHi): both intervals lie inside the equivalence bounds. Large price moves are
+followed by more attention (\XBoneB, \XBoneP), but this does not survive the Holm
+correction (\XBoneHolm); the robustness checks, which do not enter the conclusions,
+put it at \XBoneMemeB{} for meme stocks (\XBoneMemeP) and \XBoneCtrlB{} for their
+peers (\XBoneCtrlP). The reversal test (B4) and the differences between meme stocks
+and their peers (B5, B6) are inconclusive. From 2022 on, all coefficients are close
+to zero (Appendix Table~\ref{tab:panelrobust}).
+
 \section{Discussion}\label{sec:discussion}
 
 \subsection{Interpretation}
@@ -834,6 +909,9 @@ power for volatility depends on the lag length and disappears once the past
 week's volatility, or the same day's, is controlled for. Read through Soros's lens, prices did
 shape participants' behaviour by drawing them to the forums; whether that activity
 then fed back into prices cannot be established with daily data from these forums.
+The panel of Section~\ref{sec:extension} goes further: across ten stocks and five
+years, abnormal Wikipedia attention does not predict the next day's volatility or
+intraday return beyond a negligible amount.
 
 \paragraph{H2 (sentiment predicts prices).} Not supported. Neither tone measure
 predicts GameStop's next-day abnormal return, in any sample or specification, and
@@ -846,7 +924,9 @@ volume interaction is positive, as H3 predicts, and significant at 5\% in the ma
 sample; it weakens after the squeeze and disappears from April, and the tone
 $\times$ attention interaction has the opposite sign. Abnormal volume goes with
 higher same-day returns, significantly in two of the three same-day
-specifications reported.
+specifications reported. The tone $\times$ volume result cannot be confirmed out of
+sample with public data, and in the panel, whether attention matters more for meme
+stocks than for their peers is inconclusive.
 
 This pattern is close to the attention literature: message-board postings help
 predict volatility much more than returns \citep{antweiler2004}; activity on
@@ -945,7 +1025,10 @@ not predict its price. Prices left a brief, reverting trace in tone and drew mor
 people to the forums; the activity that followed went with larger price swings,
 and preceded them in some specifications only. Trading volume may have
 amplified the effect of tone in the first half of the sample, but not later. The
-data give no robust evidence of a reflexive loop; if one operated, it was brief,
+data give no robust evidence of a reflexive loop. One answer is conclusive: across
+ten stocks and five years, abnormal attention to a stock does not predict its
+next-day volatility or intraday return beyond a negligible amount. If a loop operated,
+it was brief,
 ran through attention rather than tone, and lies largely beyond what daily data
 from these forums can show.
 
@@ -980,6 +1063,20 @@ versions are listed in \texttt{requirements.txt}.
 Other series: main sample. ADF: null of a unit root \citep{dickey1979}, lag length
 chosen by the AIC or the BIC. KPSS: null of stationarity \citep{kpss1992}.
 Constant included.}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Panel tests B1--B4: robustness}
+\label{tab:panelrobust}
+\begin{footnotesize}
+\input{tab/tabX2_panel_robust.tex}
+\end{footnotesize}
+\par\smallskip\parbox{0.95\textwidth}{\footnotesize Standardised coefficients of the
+main regressor of tests B1--B4 (Table~\ref{tab:panel}); Driscoll--Kraay standard
+errors in parentheses. Reported as planned, not used for the conclusions. With
+close-to-close instead of open-to-close returns, B3 gives \XRthreeB{}
+(\XRthreeP).}
 \end{table}
 
 \begin{table}[H]
