@@ -888,12 +888,13 @@ wv = pd.read_csv(HERE / "data" / "wikipedia_pageviews_2019_2024.csv", parse_date
 spy_r = 100 * np.log(pxp["SPY_Close"]).diff()
 spy_oc = 100 * np.log(pxp["SPY_Close"] / pxp["SPY_Open"])
 e19 = (tdp >= "2019-01-03") & (tdp <= "2019-12-31")
-panel = []
+panel, PMM = [], {}
 for t in PMEME + PCTRL:
     c, o = pxp[f"{t}_Close"], pxp[f"{t}_Open"]
     r_, roc_ = 100 * np.log(c).diff(), 100 * np.log(c / o)
     mA = sm.OLS(r_[e19], sm.add_constant(spy_r[e19]), missing="drop").fit()
     mB = sm.OLS(roc_[e19], sm.add_constant(spy_oc[e19]), missing="drop").fit()
+    PMM[t] = (float(mA.params.iloc[0]), float(mA.params.iloc[1]))      # 2019 market model, reused in 2025-2026
     q = pd.DataFrame(index=tdp)
     q["AR"] = r_ - mA.params.iloc[0] - mA.params.iloc[1] * spy_r
     q["ARoc"] = roc_ - mB.params.iloc[0] - mB.params.iloc[1] * spy_oc
@@ -996,6 +997,74 @@ with open(TAB / "tabX2_panel_robust.tex", "w") as f:
         f.write(f"{k} & " + " & ".join(f"${o['b']:.3f}{stars(o['p'])}$" for o in cells) + " \\\\\n")
         f.write(" & " + " & ".join(f"$({o['se']:.3f})$" for o in cells) + " \\\\\n")
     f.write("\\bottomrule\n\\end{tabular}\n")
+
+# =========================================================================== 13. out-of-sample confirmation, 2025-2026
+# Implements confirmation_plan_2025_2026.md (committed before any 2025-2026 data were downloaded).
+CCACHE = HERE / "market_confirm_cache.csv"          # Yahoo Finance, not redistributed
+if not CCACHE.exists():
+    import yfinance as yf
+    tk = PMEME + PCTRL + ["SPY"]
+    raw = yf.download(tk, start="2024-10-01", end="2026-12-04", auto_adjust=True, progress=False,
+                      group_by="ticker", threads=False)
+    frames = []
+    for t in tk:
+        d_ = raw[t][["Open", "High", "Low", "Close", "Volume"]].copy()
+        d_.columns = [f"{t}_{c}" for c in d_.columns]
+        frames.append(d_)
+    cc_ = pd.concat(frames, axis=1)
+    cc_.index = pd.to_datetime(cc_.index).tz_localize(None)
+    cc_.index.name = "date"
+    cc_.dropna(subset=["SPY_Close"]).to_csv(CCACHE, float_format="%.6f")
+pxc = pd.read_csv(CCACHE, parse_dates=["date"], index_col="date")
+wc = pd.read_csv(HERE / "data" / "wikipedia_pageviews_2025_2026.csv", parse_dates=["date"])
+last_common = min(pxc.index.max(), wc["date"].max())
+pxc = pxc.loc[:last_common]
+tdc = pxc.index
+ndc = pd.Series((tdc[1:] - tdc[:-1]).days, index=tdc[1:])
+spy_c = 100 * np.log(pxc["SPY_Close"]).diff()
+in_c = tdc >= "2025-01-01"
+C = {"first": f"{tdc[in_c][0].day} {tdc[in_c][0].strftime('%B %Y')}",
+     "last": f"{tdc[-1].day} {tdc[-1].strftime('%B %Y')}", "sessions": int(in_c.sum()), "excluded": []}
+conf = []
+for t in PMEME + PCTRL:
+    cov_px = float(pxc.loc[in_c, f"{t}_Close"].notna().mean())
+    w_ = wc[(wc["ticker"] == t) & (wc["date"] <= last_common)].copy()
+    w25 = w_[w_["date"] >= "2025-01-01"]
+    n_days = (last_common - pd.Timestamp("2025-01-01")).days + 1
+    zero_share = float((w25["views"] == 0).mean()) if len(w25) else 1.0
+    if cov_px < 0.90 or len(w25) < n_days or zero_share > 0.05:       # exclusion rule of the plan
+        C["excluded"].append(t)
+        continue
+    a_, b_ = PMM[t]
+    q = pd.DataFrame(index=tdc)
+    q["AR"] = 100 * np.log(pxc[f"{t}_Close"]).diff() - a_ - b_ * spy_c
+    w_["session"] = tdc[tdc.searchsorted(w_["date"])]
+    vs = w_.groupby("session")["views"].sum().reindex(tdc)
+    lw = np.log1p(vs / ndc.reindex(tdc))
+    q["WA"] = lw - lw.shift(1).rolling(20, min_periods=10).mean()
+    q["absAR"] = q["AR"].abs()
+    q = q.loc["2025-01-01":].copy()
+    for col in ["AR", "WA", "absAR"]:
+        q[col] = (q[col] - q[col].mean()) / q[col].std()
+    q["WA_f1"], q["WA_l1"] = q["WA"].shift(-1), q["WA"].shift(1)
+    q["ticker"], q["meme"] = t, float(t in PMEME)
+    q["tnum"] = np.arange(len(q))
+    conf.append(q)
+CN = pd.concat(conf)
+n_meme_left = len([t for t in PMEME if t not in C["excluded"]])
+C["run"] = n_meme_left >= 3
+if C["run"]:
+    m_ = dk("WA_f1", ["absAR", "WA", "WA_l1"], CN[CN["meme"] == 1], 5)
+    b_, se_ = float(m_.params["absAR"]), float(m_.bse["absAR"])
+    p1 = float(norm.sf(b_ / se_))                    # one-sided test of beta > 0
+    eq_ = equiv(b_, se_)
+    C["meme"] = {"b": b_, "se": se_, "p_one_sided": p1, "n": int(m_.nobs), "ci90": eq_["ci90"],
+                 "within_bound": eq_["equivalent"], "p_tost": eq_["p_tost"]}
+    C["verdict"] = ("confirmed" if p1 < 0.05 else ("conclusive null" if eq_["equivalent"] else "inconclusive"))
+    m_ = dk("WA_f1", ["absAR", "WA", "WA_l1"], CN[CN["meme"] == 0], 5)
+    C["controls"] = {"b": float(m_.params["absAR"]), "se": float(m_.bse["absAR"]),
+                     "p_two_sided": float(m_.pvalues["absAR"]), "n": int(m_.nobs)}
+R["confirm"] = C
 
 # =========================================================================== correlations quoted in the text
 R["corr"] = {"S_AR": float(main["S"].corr(main["AR"])), "SV_AR": float(main["SV"].corr(main["AR"])),
@@ -1255,6 +1324,16 @@ for k, nm in BW.items():
         if k in X_["robust"][rk]:
             oo = X_["robust"][rk][k]
             put("X" + nm + rn + "B", fx(oo["b"], 3)); put("X" + nm + rn + "P", fp(oo["p"]))
+cf_ = R["confirm"]
+put("CfFirst", cf_["first"]); put("CfLast", cf_["last"]); put("CfSessions", str(cf_["sessions"]))
+put("CfExcluded", ", ".join(cf_["excluded"]) if cf_["excluded"] else "none")
+if cf_["run"]:
+    put("CfB", fx(cf_["meme"]["b"], 3)); put("CfSe", fx(cf_["meme"]["se"], 3))
+    put("CfP", fp(cf_["meme"]["p_one_sided"])); put("CfN", fx(cf_["meme"]["n"], 0))
+    put("CfLo", fx(cf_["meme"]["ci90"][0], 3)); put("CfHi", fx(cf_["meme"]["ci90"][1], 3))
+    put("CfVerdict", cf_["verdict"])
+    put("CfCtrlB", fx(cf_["controls"]["b"], 3)); put("CfCtrlP", fp(cf_["controls"]["p_two_sided"]))
+put("XBoneMemeSe", fx(X_["robust"]["R4_meme"]["B1"]["se"], 3))
 r3_ = X_["robust"]["R3_close_to_close"]
 put("XRthreeB", fx(r3_["b"], 3)); put("XRthreeP", fp(r3_["p"]))
 with open(TAB / "numbers.tex", "w", encoding="utf-8") as f:

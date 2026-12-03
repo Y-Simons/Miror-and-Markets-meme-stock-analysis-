@@ -82,6 +82,41 @@ Cascades and GARCH-MIDAS — GameStop, 2020–2024* (draft, May 2026).
 
 ## Revised edition (2026)
 
+### Conclusions
+
+The 2024 result (R² = 0.82, correlation −0.897) was an artefact of back-filled
+sentiment; on the days actually covered by Reddit data, the correlation falls to
+−0.18.
+
+**Established**
+
+- The tone of GameStop's forums did not predict its next-day returns (−0.84
+  percentage points per standard deviation, p = 0.492), with VADER or FinBERT, in
+  any sample.
+- Abnormal attention to a stock does not predict its next-day volatility or intraday
+  return beyond a negligible amount. This comes from a pre-registered panel of ten
+  stocks over 2020–2024, using Wikipedia views; both 90% intervals lie inside ±0.10
+  standard deviations.
+- Large price moves drew attention to meme stocks in 2020–2024 (0.103), but this did
+  not hold out of sample. In 2025–2026, a pre-registered confirmation gives 0.008,
+  with a 90% interval of −0.026 to 0.042: a conclusive null.
+
+**Open**
+
+- Whether tone has a small effect: the sample is too short to exclude one.
+- Whether trading volume amplified the effect of tone. The interaction is positive
+  in 2021 (3.47, p = 0.029) but fades after the squeeze, and it cannot be confirmed
+  with public data.
+- Feedback within the day, or on r/WallStreetBets, which these data do not cover.
+
+**Answers to the hypotheses of 2024**
+
+- **H1, reflexivity:** rejected as a robust driver.
+- **H2, sentiment predicts prices:** not supported.
+- **H3, amplification:** not confirmed.
+
+### Details
+
 [`revised-edition-2026/`](revised-edition-2026/) keeps the research question, the
 three hypotheses and the data sources, and redoes the analysis. It is fully
 reproducible, and an erratum is included. Every number in the text is generated
@@ -160,6 +195,11 @@ testing.
       because the Reddit data end in February 2022.
     - The panel tests of price → attention, reversal and meme-versus-peer
       differences are not conclusive after correction.
+  - **Out-of-sample confirmation, 2025–2026**
+    ([`confirmation_plan_2025_2026.md`](revised-edition-2026/confirmation_plan_2025_2026.md),
+    committed before the data were downloaded). The link from price moves to
+    attention for meme stocks is not confirmed (0.008, 90% interval −0.026 to 0.042):
+    a conclusive null.
 
 Only daily aggregates of the Reddit data are published
 ([`revised-edition-2026/data/`](revised-edition-2026/data/)). The post-level files

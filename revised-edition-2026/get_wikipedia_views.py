@@ -4,8 +4,14 @@ analysis_plan_extension.md) from the Wikimedia REST API (no account needed; the 
 data are released under CC0) and write data/wikipedia_pageviews_2019_2024.csv.
 
 Columns: date, ticker, page, views (all access methods, user agents only).
+
+Usage: python get_wikipedia_views.py [START END OUTFILE]
+  default: 20190101 20241231 data/wikipedia_pageviews_2019_2024.csv
+  confirmation sample (confirmation_plan_2025_2026.md):
+           20241101 20261231 data/wikipedia_pageviews_2025_2026.csv
 """
 import json
+import sys
 import time
 import urllib.parse
 import urllib.request
@@ -14,12 +20,13 @@ from pathlib import Path
 import pandas as pd
 
 HERE = Path(__file__).resolve().parent
-OUT = HERE / "data" / "wikipedia_pageviews_2019_2024.csv"
+START, END = (sys.argv[1], sys.argv[2]) if len(sys.argv) > 2 else ("20190101", "20241231")
+OUT = HERE / sys.argv[3] if len(sys.argv) > 3 else HERE / "data" / "wikipedia_pageviews_2019_2024.csv"
 PAGES = {"GME": "GameStop", "AMC": "AMC_Theatres", "BB": "BlackBerry_Limited", "NOK": "Nokia",
          "KOSS": "Koss_Corporation", "BBY": "Best_Buy", "CNK": "Cinemark_Theatres", "OTEX": "OpenText",
          "ERIC": "Ericsson", "SONO": "Sonos"}
 API = ("https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/"
-       "{page}/daily/20190101/20241231")
+       "{page}/daily/" + START + "/" + END)
 HEADERS = {"User-Agent": "academic-replication-script/1.0"}
 
 rows = []

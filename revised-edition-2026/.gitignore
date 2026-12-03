@@ -10,3 +10,4 @@ __pycache__/
 *.out
 *.toc
 market_panel_cache.csv
+market_confirm_cache.csv

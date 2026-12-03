@@ -73,24 +73,19 @@ reported a strong negative correlation between sentiment and price and a
 regression explaining 82\% of the price level; both are artefacts of a
 back-filled sentiment series. This second revised edition re-runs the analysis on
 the complete 2022 release of the Reddit data --- \PostsTotal{} distinct posts from
-four GameStop forums in 2021, after removing duplicate rows and locating
-collection gaps from the order of Reddit's post identifiers --- with two measures
-of tone (VADER and the finance-specific FinBERT model), market-adjusted returns,
-range-based volatility, an event study of the 28 January 2021 trading
-restrictions, two-way predictability tests corrected for multiple testing, local
-projections, and placebo tests on other stocks. The tone of posts does not
-predict GameStop's returns, and the price collapse that followed the broker
-restrictions did not make the forums more pessimistic. Returns tend to be
-followed by more posting and by a slightly less positive tone the next session:
-a short, reverting reaction, not a self-reinforcing one. Attention was followed
-by lower intraday returns only when the last days of January 2021 are included,
-and its link with later volatility depends on the specification. The interaction between tone and abnormal volume
-predicted by the amplification hypothesis is positive in the main sample but
-fades after the squeeze. In a pre-registered panel of meme stocks and matched
-peers, abnormal Wikipedia attention conclusively fails to predict next-day
-volatility or intraday returns beyond negligible effects. Overall, the data give no
-robust evidence of a reflexive
-loop between GameStop's price and what its retail investors wrote.
+four GameStop forums in 2021, cleaned of duplicate rows and collection gaps ---
+with two measures of tone (VADER and FinBERT), two-way predictability tests
+corrected for multiple testing, an event study of the 28 January 2021 trading
+restrictions, and a pre-registered panel of five meme stocks and five matched
+peers using Wikipedia attention, confirmed out of sample on 2025--2026.
+Three answers are established. The tone of the forums did not predict GameStop's
+returns. Abnormal attention to a stock does not predict its next-day volatility
+or intraday return beyond a negligible amount. And the tendency of large price
+moves to draw attention to meme stocks, seen in 2020--2024, did not hold in
+2025--2026. Two questions remain open: whether tone has a small effect, and
+whether trading volume amplified it, as the 2021 data suggest but cannot confirm.
+The data give no robust support to any of the three hypotheses of 2024: no
+reflexive loop, no predictive sentiment, no confirmed amplification.
 
 \medskip\noindent
 \textbf{Keywords:} meme stocks, GameStop, reflexivity, investor sentiment, retail
@@ -892,6 +887,19 @@ peers (\XBoneCtrlP). The reversal test (B4) and the differences between meme sto
 and their peers (B5, B6) are inconclusive. From 2022 on, all coefficients are close
 to zero (Appendix Table~\ref{tab:panelrobust}).
 
+\paragraph{Out-of-sample confirmation, 2025--2026.} Among meme stocks alone, the
+link from large price moves to attention was strong in 2020--2024 (\XBoneMemeB,
+standard error \XBoneMemeSe), but it came from a robustness check. I therefore
+wrote a second plan (\texttt{confirmation\_plan\_2025\_2026.md}), committed before any
+data for 2025 or 2026 were downloaded, and ran exactly the same model on the five
+meme stocks from \CfFirst{} to \CfLast{} (\CfSessions{} sessions; excluded stocks:
+\CfExcluded). The relationship is not confirmed: the coefficient is \CfB{}
+(one-sided \CfP), with a 90\% interval from \CfLo{} to \CfHi, inside the
+equivalence bounds. By the plan's rule, this is a conclusive null: in 2025--2026,
+price moves did not draw abnormal attention to meme stocks beyond a negligible
+amount. The same model on the five peers, a secondary test, gives \CfCtrlB{}
+(\CfCtrlP).
+
 \section{Discussion}\label{sec:discussion}
 
 \subsection{Interpretation}
@@ -911,7 +919,8 @@ shape participants' behaviour by drawing them to the forums; whether that activi
 then fed back into prices cannot be established with daily data from these forums.
 The panel of Section~\ref{sec:extension} goes further: across ten stocks and five
 years, abnormal Wikipedia attention does not predict the next day's volatility or
-intraday return beyond a negligible amount.
+intraday return beyond a negligible amount, and the link from price moves to the
+attention paid to meme stocks, seen in 2020--2024, did not hold out of sample.
 
 \paragraph{H2 (sentiment predicts prices).} Not supported. Neither tone measure
 predicts GameStop's next-day abnormal return, in any sample or specification, and
@@ -1017,20 +1026,49 @@ retail channel from the hedging flows of market makers.
 \section{Conclusion}
 
 This dissertation set out to test whether reflexivity and Reddit sentiment
-explain meme-stock prices. The original answer --- a strong, sentiment-driven
-reflexive dynamic --- rested on an artefact of data construction. With the most
-complete version of the data, two measures of tone and tests in both directions,
-the answer is narrower and more cautious. What GameStop's forums \emph{said} did
-not predict its price. Prices left a brief, reverting trace in tone and drew more
-people to the forums; the activity that followed went with larger price swings,
-and preceded them in some specifications only. Trading volume may have
-amplified the effect of tone in the first half of the sample, but not later. The
-data give no robust evidence of a reflexive loop. One answer is conclusive: across
-ten stocks and five years, abnormal attention to a stock does not predict its
-next-day volatility or intraday return beyond a negligible amount. If a loop operated,
-it was brief,
-ran through attention rather than tone, and lies largely beyond what daily data
-from these forums can show.
+explain meme-stock prices. The 2024 answer --- a strong, sentiment-driven reflexive
+dynamic --- rested on an artefact of data construction: on the days actually
+covered by Reddit data, the correlation between sentiment and price falls from
+$-0.897$ to \RepCorrObs.
+
+\paragraph{What is established.}
+\begin{itemize}
+\item The tone of GameStop's forums did not predict its next-day returns
+(\bOneToneL{} percentage points per standard deviation, \pOneToneL), with either
+VADER or FinBERT, in any sample.
+\item Abnormal attention to a stock does not predict its next-day volatility or
+intraday return beyond a negligible amount: across ten stocks over 2020--2024, the
+90\% intervals are \XBtwoLo{} to \XBtwoHi{} and \XBthreeLo{} to \XBthreeHi{}
+standard deviations, inside the pre-registered bound of $\pm$\EqBound.
+\item The link from large price moves to the attention paid to meme stocks, strong
+in 2020--2024 (\XBoneMemeB), did not hold in 2025--2026 (\CfB, 90\% interval \CfLo{}
+to \CfHi): a pre-registered, conclusive null.
+\end{itemize}
+
+\paragraph{What remains open.}
+\begin{itemize}
+\item Whether tone has a \emph{small} effect: the GameStop sample is too short to
+exclude one (90\% interval \XAoneLo{} to \XAoneHi{} standard deviations, wider than
+the bound).
+\item Whether trading volume amplified the effect of tone: the interaction is
+positive in 2021 (\bThreeToneVolL, \pThreeToneVolL) but fades after the squeeze,
+and the public Reddit data end too early to confirm it (minimum detectable effect
+\XMde).
+\item Whether feedback operated within the day or on r/WallStreetBets, which these
+data cannot see.
+\end{itemize}
+
+\paragraph{Answers to the hypotheses of 2024.}
+\begin{itemize}
+\item \textbf{H1 (reflexivity): rejected} as a robust driver. Tone and prices do not
+feed each other; attention does not predict prices; and the price-to-attention
+link was not stable over time. A reflexive episode at the peak of the squeeze
+cannot be excluded, but it is not visible in daily data.
+\item \textbf{H2 (sentiment predicts prices): not supported.} No tone measure
+predicts returns; a small effect cannot be ruled out.
+\item \textbf{H3 (amplification): not confirmed.} The one supportive estimate is
+fragile and cannot be tested out of sample with public data.
+\end{itemize}
 
 \section*{Reproducibility}
 \addcontentsline{toc}{section}{Reproducibility}
